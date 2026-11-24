@@ -38,6 +38,8 @@ export interface DpsInput {
   environment: Environment;
   issuedAt: Date;
   appVersion: string;
+  // Builds the NT 009 v1.01 layout from the NT 009 date; see dpsLayout.
+  nt009V101?: boolean;
   series: string;
   number: number;
   competence: string; // YYYY-MM-DD

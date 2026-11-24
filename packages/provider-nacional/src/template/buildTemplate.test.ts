@@ -4,7 +4,6 @@ import { readFixture } from '../../test/fixtures';
 import { validateAgainstXsd } from '../../test/xsd';
 import { buildDpsXml } from '../dps/buildDpsXml';
 import { buildTemplate } from './buildTemplate';
-import type { DpsLayout } from '../dps/layout';
 import {
   readTemplate,
   readWorkSite,
@@ -82,7 +81,7 @@ const LAYOUTS = {
   nt009: { environment: 'producao_restrita' as const, issuedAt: new Date('2026-10-31T12:00:00Z') },
 };
 
-function dpsXml(template: DpsTemplate, layout: DpsLayout): string {
+function dpsXml(template: DpsTemplate, layout: keyof typeof LAYOUTS): string {
   const { serviceCents, ...rest } = template;
   return buildDpsXml({
     ...rest,
@@ -96,7 +95,7 @@ function dpsXml(template: DpsTemplate, layout: DpsLayout): string {
 }
 
 // The built DPS inside a real NFS-e envelope reads back as the same template.
-function roundTrip(template: DpsTemplate, layout: DpsLayout): DpsTemplate {
+function roundTrip(template: DpsTemplate, layout: keyof typeof LAYOUTS): DpsTemplate {
   const envelope = readFixture('NFSE_EXPORT_FULL.xml');
   return readTemplate(envelope.replace(/<DPS [\s\S]*<\/DPS>/, dpsXml(template, layout)));
 }

@@ -24,6 +24,7 @@ function base(serviceCents: number): Omit<DpsInput, 'customer' | 'tax' | 'servic
     environment: 'producao_restrita',
     issuedAt,
     appVersion,
+    ...(process.env.NFSE_NT009_V101 === 'true' ? { nt009V101: true } : {}),
     series: env('NOTAFLOW_DPS_SERIES'),
     number: nextNumber++,
     competence: formatBrasiliaDate(issuedAt),
@@ -102,7 +103,11 @@ const variants: Record<string, () => DpsInput> = {
   }),
   'nt009-defaults-cpf': () => ({
     ...base(1000),
-    customer: { ...domesticCustomer, document: { type: 'CPF', value: '52998224725' }, name: 'Pessoa Teste' },
+    customer: {
+      ...domesticCustomer,
+      document: { type: 'CPF', value: '52998224725' },
+      name: 'Pessoa Teste',
+    },
     service: service('Teste NotaFlow #84: grupo IBSCBS padrao, tomador CPF'),
     ibsCbs: defaultsGroup('1'),
     tax: {

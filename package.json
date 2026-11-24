@@ -21,6 +21,7 @@
     "spike:template-check": "tsx spikes/2026-10-template-check/run.ts",
     "malphas:check": "node scripts/malphas-check.mjs",
     "seo:faq": "node scripts/landing-faq-jsonld.mjs",
+    "nfse:docs": "node scripts/nfse-docs/watch.mjs",
     "notice:legal": "tsx --env-file=apps/server/.env.local apps/server/src/policyNotice.ts",
     "dev:server": "tsx --env-file=apps/server/.env.local apps/server/src/main.ts",
     "dev:worker": "tsx --env-file=apps/danfse-worker/.env.local apps/danfse-worker/src/main.ts",

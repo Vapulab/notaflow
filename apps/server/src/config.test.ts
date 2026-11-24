@@ -166,6 +166,14 @@ test('SIGNUP_OPEN is true or false, closed by default; the per-IP limit is 1 to 
   );
 });
 
+test('NFSE_NT009_V101 is true or false, off by default', () => {
+  expect(loadConfig(base).nt009V101).toBe(false);
+  expect(loadConfig({ ...base, NFSE_NT009_V101: 'true' }).nt009V101).toBe(true);
+  expect(problemsOf({ ...base, NFSE_NT009_V101: 'yes' })).toContain(
+    'NFSE_NT009_V101 must be true or false',
+  );
+});
+
 test('MAIL_FROM can be replaced', () => {
   expect(loadConfig({ ...base, MAIL_FROM: 'Teste <t@example.com>' }).mail.from).toBe(
     'Teste <t@example.com>',

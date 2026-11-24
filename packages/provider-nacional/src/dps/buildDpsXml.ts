@@ -17,7 +17,8 @@ export function buildDpsXml(input: DpsInput): { id: string; xml: string } {
     series: input.series,
     number: input.number,
   });
-  const layout = dpsLayout(input.environment, input.issuedAt);
+  const layout = dpsLayout(input.environment, input.issuedAt, input.nt009V101);
+  const nt009 = layout !== 'nt004';
 
   const xml =
     `<DPS xmlns="${NFSE_NAMESPACE}" versao="${SCHEMA_VERSION}">` +
@@ -30,10 +31,12 @@ export function buildDpsXml(input: DpsInput): { id: string; xml: string } {
     tag('dCompet', input.competence) +
     tag('tpEmit', '1') +
     // NT 009 moves finNFSe out of IBSCBS and makes it required; 0 is a regular NFS-e.
-    (layout === 'nt009' ? tag('finNFSe', input.ibsCbs?.purpose ?? '0') : '') +
+    (nt009 ? tag('finNFSe', input.ibsCbs?.purpose ?? '0') : '') +
     tag('cLocEmi', input.emitterMunicipality) +
     provider(input) +
     customer(input) +
+    // NT 009 v1.01 moves indDest from IBSCBS to infDPS and makes it required; 0 is the customer itself.
+    (layout === 'nt009v101' ? tag('indDest', input.ibsCbs?.destination ?? '0') : '') +
     service(input, layout) +
     amounts(input) +
     ibsCbs(input, layout) +
@@ -106,7 +109,7 @@ function service({ service: s }: DpsInput, layout: DpsLayout): string {
     tag('cTribMun', s.municipalTaxCode) +
     (layout === 'nt004' ? description : '') +
     tag('cNBS', s.nbsCode) +
-    (layout === 'nt009' ? description : '') +
+    (layout !== 'nt004' ? description : '') +
     '</cServ>' +
     (s.foreignTrade ? foreignTrade(s.foreignTrade) : '') +
     (s.workSite ? workSite(s.workSite) : '') +
@@ -189,7 +192,7 @@ function ibsCbs(input: DpsInput, layout: DpsLayout): string {
     (layout === 'nt004' ? tag('finNFSe', g.purpose) : '') +
     tag('indFinal', g.finalConsumer) +
     (layout === 'nt004' || due ? tag('cIndOp', g.operationCode) : '') +
-    tag('indDest', g.destination) +
+    (layout === 'nt009v101' ? '' : tag('indDest', g.destination)) +
     (layout === 'nt004'
       ? `<valores><trib><gIBSCBS>${classification}</gIBSCBS></trib></valores>`
       : `<valores><trib>${classification}${due ? '<gIBSCBS/>' : ''}</trib></valores>`) +

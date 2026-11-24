@@ -48,6 +48,15 @@ The rules are in `deploy/monitoring/prometheus/rules.yml`, and CI tests them wit
 
 The alert `Watchdog` is always firing on purpose, and the panels hide it. Alertmanager sends it every minute to the Healthchecks.io check `vps-watchdog`, at the ping URL in `/opt/monitoring/secrets/healthchecks_url`. When the pings stop for 5 minutes, Healthchecks.io posts to the Discord channel. Then the VPS, Prometheus, Alertmanager, or their network is down: start with `ssh vapulab`.
 
+### The Sefin documents check
+
+The GitHub workflow `NFS-e docs watch` runs every day at 08:00 Brasília. It compares the file links of the gov.br pages produção restrita, documentação atual, and RTC with `scripts/nfse-docs/baseline.txt`. When a link appears or disappears, the run fails and posts the change to Discord through the repo secret `DISCORD_NFSE_DOCS_WEBHOOK_URL`. Without the secret, the failed run is the only signal.
+
+When it fires:
+
+1. Open the new files. A new produção restrita schema zip is the NT 009 release 2: follow `packages/provider-nacional/schemas/SOURCE.md`.
+2. Run `pnpm nfse:docs --write` and commit the new baseline. Until then, the check fails every day.
+
 ### Silence an alert
 
 To stop the messages of a known problem while you fix it:

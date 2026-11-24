@@ -307,6 +307,51 @@ describe('buildDpsXml for a service exported to a foreign customer', () => {
         '<IBSCBS><finNFSe>0</finNFSe><indFinal>0</indFinal><cIndOp>100302</cIndOp><indDest>0</indDest><valores><trib><gIBSCBS><CST>410</CST><cClassTrib>410027</cClassTrib></gIBSCBS></trib></valores></IBSCBS>',
       );
     });
+
+    // No XSD of v1.01 is published yet; the order follows the Anexo VI v1.04.01 (NT 009 v1.01).
+    describe('with the v1.01 switch', () => {
+      const group = {
+        purpose: '0',
+        finalConsumer: '0' as const,
+        operationCode: '100301',
+        destination: '0',
+        cst: '000',
+        classCode: '000001',
+      };
+
+      test('writes indDest after toma, before serv, and not in IBSCBS', () => {
+        const { xml } = buildDpsXml({ ...base, ...restrictedNow, ibsCbs: group, nt009V101: true });
+        expect(xml).toMatch(/<\/toma><indDest>0<\/indDest><serv>/);
+        expect(xml).toContain(
+          '<IBSCBS><indFinal>0</indFinal><cIndOp>100301</cIndOp><valores><trib><CST>000</CST><cClassTrib>000001</cClassTrib><gIBSCBS/></trib></valores></IBSCBS>',
+        );
+        expect(xml.match(/<indDest>/g)).toHaveLength(1);
+      });
+
+      test('writes indDest after prest when there is no customer', () => {
+        const { customer: _customer, ...noCustomer } = base;
+        const { xml } = buildDpsXml({
+          ...noCustomer,
+          ...restrictedNow,
+          ibsCbs: group,
+          nt009V101: true,
+        });
+        expect(xml).toMatch(/<\/prest><indDest>0<\/indDest><serv>/);
+      });
+
+      test('keeps the rest of the NT 009 release 1 output', () => {
+        const input = { ...exportInput, ...restrictedNow };
+        const release1 = buildDpsXml(input).xml;
+        const v101 = buildDpsXml({ ...input, nt009V101: true }).xml;
+        const moved = (xml: string) => xml.replaceAll('<indDest>0</indDest>', '');
+        expect(moved(v101)).toBe(moved(release1));
+      });
+
+      test('changes nothing before the NT 009 date', () => {
+        const input = { ...base, ...production, ibsCbs: group };
+        expect(buildDpsXml({ ...input, nt009V101: true }).xml).toBe(buildDpsXml(input).xml);
+      });
+    });
   });
 });
 

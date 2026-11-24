@@ -30,6 +30,7 @@ export class NacionalIssuer implements InvoiceIssuer {
       certificate: CertificateMaterial;
       environment: Environment;
       appVersion: string;
+      nt009V101?: boolean;
     },
   ) {}
 
@@ -56,7 +57,7 @@ export class NacionalIssuer implements InvoiceIssuer {
         environment: this.deps.environment,
         appVersion: this.deps.appVersion,
       });
-      const dps = buildDpsXml(input);
+      const dps = buildDpsXml(this.deps.nt009V101 ? { ...input, nt009V101: true } : input);
       id = dps.id;
       signed = await this.signer.sign({
         xml: dps.xml,
