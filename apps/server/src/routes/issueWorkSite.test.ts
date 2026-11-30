@@ -1,7 +1,10 @@
+import { gzipSync } from 'node:zlib';
+import { eq } from 'drizzle-orm';
 import type { WorkSite } from '@notaflow/core';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { COMPETENCE, withNewInvoiceSetup, xmlOf } from '../../test/newInvoiceSetup';
 import { seedTenant } from '../../test/fixtures';
+import { invoices } from '../db/schema';
 import { createTestApp, type TestApp } from '../../test/testApp';
 
 let t: TestApp;
@@ -130,6 +133,20 @@ describe('GET work-site', () => {
     expect((await s.call('GET', url)).json()).toEqual(site);
     await issueNew(s, {});
     expect((await s.call('GET', url)).json()).toBeNull();
+  });
+
+  test('an XML the parser cannot read gives null', async () => {
+    const s = await withNewInvoiceSetup(t);
+    const first = await issueNew(s, {
+      overrides: CONSTRUCTION,
+      workSite: { kind: 'cno', code: 'X' },
+    });
+    t.db
+      .update(invoices)
+      .set({ xmlGzip: gzipSync('<NFSe>synthetic</NFSe>') })
+      .where(eq(invoices.id, first.json<{ id: string }>().id))
+      .run();
+    expect((await s.call('GET', `/customers/${s.brazilId}/work-site`)).json()).toBeNull();
   });
 
   test('a customer of another account is not found', async () => {

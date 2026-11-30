@@ -5,7 +5,12 @@ import { validateAgainstXsd } from '../../test/xsd';
 import { buildDpsXml } from '../dps/buildDpsXml';
 import { buildTemplate } from './buildTemplate';
 import type { DpsLayout } from '../dps/layout';
-import { readTemplate, TemplateUnsupportedError, type DpsTemplate } from './readTemplate';
+import {
+  readTemplate,
+  readWorkSite,
+  TemplateUnsupportedError,
+  type DpsTemplate,
+} from './readTemplate';
 
 const domestic: NewInvoiceInput = {
   competence: '2026-10-31',
@@ -464,5 +469,46 @@ describe('the obra group', () => {
       ),
     );
     expect(() => readTemplate(envelope)).toThrow(TemplateUnsupportedError);
+  });
+});
+
+describe('readWorkSite', () => {
+  const construction: NewInvoiceInput = {
+    ...domestic,
+    service: { ...domestic.service, nationalTaxCode: '070201', nbsCode: '115022000' },
+  };
+  const nfseWith = (workSite?: NonNullable<NewInvoiceInput['service']['workSite']>) =>
+    readFixture('NFSE_EXPORT_FULL.xml').replace(
+      /<DPS [\s\S]*<\/DPS>/,
+      dpsXml(
+        buildTemplate(
+          workSite ? { ...construction, service: { ...construction.service, workSite } } : domestic,
+        ),
+        'nt009',
+      ),
+    );
+
+  test('reads each kind of work site', () => {
+    const sites = [
+      { kind: 'cno' as const, code: 'CNO-1', propertyRegistration: '7' },
+      { kind: 'cib' as const, code: 'AB12CD34' },
+      {
+        kind: 'address' as const,
+        zip: '86010000',
+        street: 'Rua A',
+        number: '1',
+        district: 'Centro',
+      },
+    ];
+    for (const site of sites) expect(readWorkSite(nfseWith(site))).toEqual(site);
+  });
+
+  test('no group, or a work site abroad, gives null', () => {
+    expect(readWorkSite(nfseWith())).toBeNull();
+    const abroad = nfseWith({ kind: 'cno', code: 'CNO-1' }).replace(
+      '<cObra>CNO-1</cObra>',
+      '<end><endExt><cEndPost>1</cEndPost><xCidade>X</xCidade><xEstProvReg>Y</xEstProvReg></endExt><xLgr>A</xLgr><nro>1</nro><xBairro>B</xBairro></end>',
+    );
+    expect(readWorkSite(abroad)).toBeNull();
   });
 });

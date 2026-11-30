@@ -959,3 +959,46 @@ test('the server asking for the obra shows the reason', async () => {
   await user.click(screen.getByRole('button', { name: 'Emitir nota' }));
   expect(await screen.findByText('Este serviço exige os dados da obra.')).toBeTruthy();
 });
+
+test('the obra of one customer does not carry to a customer without one', async () => {
+  const calls = stubApi(
+    routes({
+      [`${base}/customers`]: [
+        brazil,
+        { ...brazil, id: 'c3', document: '44555666000177', name: 'Outro Cliente Ltda' },
+      ],
+      [`${base}/emitters/em1/services`]: [construction],
+      [`${base}/customers/c1/work-site`]: { kind: 'cno', code: 'CNO-1' },
+      [`${base}/customers/c3/work-site`]: null,
+      [`${base}/invoices/new`]: { id: 'new1', status: 'issued' },
+    }),
+  );
+  renderWithMe(<NewInvoicePage accountId="acc" />, meFor('user'));
+  const user = userEvent.setup();
+  await fillBrazil(user);
+  await waitFor(() =>
+    expect((screen.getByLabelText('CNO ou CEI da obra') as HTMLInputElement).value).toBe('CNO-1'),
+  );
+  await user.clear(screen.getByRole('combobox', { name: 'Cliente' }));
+  await pickCustomer(user, 'Outro Cliente Ltda');
+  await waitFor(() =>
+    expect((screen.getByLabelText('CNO ou CEI da obra') as HTMLInputElement).value).toBe(''),
+  );
+  expect(calls.some((c) => c.url.endsWith('/customers/c3/work-site'))).toBe(true);
+});
+
+test('typed obra data is not replaced by the history of a customer picked after', async () => {
+  stubApi(
+    routes({
+      [`${base}/emitters/em1/services`]: [construction],
+      [`${base}/customers/c1/work-site`]: { kind: 'cno', code: 'CNO-1' },
+    }),
+  );
+  renderWithMe(<NewInvoicePage accountId="acc" />, meFor('user'));
+  const user = userEvent.setup();
+  await user.selectOptions(await screen.findByLabelText('Serviço'), 's1');
+  await user.type(screen.getByLabelText('CNO ou CEI da obra'), 'TYPED-9');
+  await pickCustomer(user, 'Cliente Teste Ltda');
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect((screen.getByLabelText('CNO ou CEI da obra') as HTMLInputElement).value).toBe('TYPED-9');
+});

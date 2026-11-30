@@ -100,6 +100,15 @@ interface Form {
   workSite?: WorkSiteDraft;
   // The customer whose last invoice filled the obra block; set once per customer.
   workSiteFrom?: string;
+  // The user typed in the obra block, so no history replaces it.
+  workSiteTouched?: boolean;
+}
+
+// A new customer or emitter drops the obra that came from the last customer's history.
+function withoutHistoryWorkSite(f: Form): Form {
+  if (f.workSiteTouched) return f;
+  const { workSite: _workSite, workSiteFrom: _workSiteFrom, ...rest } = f;
+  return rest;
 }
 
 const customerOption = (c: Customer): ComboboxOption => ({
@@ -284,7 +293,9 @@ function NewInvoiceFlow(props: { accountId: string; emitters: Emitter[]; custome
         (answer) => {
           if (!live || !answer || typeof answer !== 'object' || !('kind' in answer)) return;
           setForm((f) =>
-            f.customer?.id !== workSiteCustomer || f.workSiteFrom === workSiteCustomer
+            f.customer?.id !== workSiteCustomer ||
+            f.workSiteFrom === workSiteCustomer ||
+            f.workSiteTouched
               ? f
               : { ...f, workSite: workSiteDraft(answer), workSiteFrom: workSiteCustomer },
           );
@@ -532,7 +543,7 @@ function NewInvoiceFlow(props: { accountId: string; emitters: Emitter[]; custome
               value={form.emitterId}
               onChange={(e) =>
                 setForm((f) => ({
-                  ...f,
+                  ...withoutHistoryWorkSite(f),
                   emitterId: e.target.value,
                   customer: null,
                   serviceId: '',
@@ -568,9 +579,15 @@ function NewInvoiceFlow(props: { accountId: string; emitters: Emitter[]; custome
                           )
                         : f.more;
                     // A retention the last customer's history checked does not carry to another customer.
-                    const { retentionFrom, ...rest } = f;
+                    const { retentionFrom, ...rest } =
+                      next?.id === f.customer?.id ? f : withoutHistoryWorkSite(f);
                     if (!retentionFrom || retentionFrom.customerId === next?.id) {
-                      return { ...f, customer: next, more };
+                      return {
+                        ...rest,
+                        ...(retentionFrom ? { retentionFrom } : {}),
+                        customer: next,
+                        more,
+                      };
                     }
                     return {
                       ...rest,
@@ -664,7 +681,7 @@ function NewInvoiceFlow(props: { accountId: string; emitters: Emitter[]; custome
           <WorkSiteFields
             base={base}
             value={workSiteDraftValue}
-            onChange={(next) => set('workSite', next)}
+            onChange={(next) => setForm((f) => ({ ...f, workSite: next, workSiteTouched: true }))}
           />
         )}
         <Field label="Valor em reais">
