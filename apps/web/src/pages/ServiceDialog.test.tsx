@@ -58,3 +58,17 @@ test('a new service with export details does not store the Brazil defaults as ex
   expect(body).not.toHaveProperty('ibsCbs');
   expect(body.export).toEqual(exp);
 });
+
+test('codes typed with dots or spaces are stored as digits', () => {
+  const body = serviceBody(
+    '010701',
+    {
+      ...text({ operationCode: '', cst: '', classCode: '' }),
+      municipalTaxCode: '01.0',
+      nbsCode: '1.0107.30.00',
+      pisCofinsCst: ' 0 1',
+    },
+    noExport,
+  );
+  expect(body).toMatchObject({ municipalTaxCode: '010', nbsCode: '101073000', pisCofinsCst: '01' });
+});

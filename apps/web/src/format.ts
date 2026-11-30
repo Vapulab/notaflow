@@ -95,6 +95,11 @@ export function parsePercent(text: string): number | null {
   return value !== null && value <= 10_000 ? value : null;
 }
 
+// People copy codes from printed tables, with their dots.
+export function codeDigits(text: string): string {
+  return text.replace(/[\s./-]/g, '');
+}
+
 export function formatServiceCode(code: string): string {
   return code.replace(/^(\d{2})(\d{2})(\d{2})$/, '$1.$2.$3');
 }

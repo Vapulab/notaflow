@@ -5,7 +5,7 @@ import { errorText } from '../components/Layout';
 import { SUGGESTED_HEADING, useSuggestedCodes } from '../components/suggestedCodes';
 import { useSearch } from '../components/useSearch';
 import { EXPORT_LABELS, EXPORT_OPTIONS } from '../exportCodes';
-import { formatServiceCode } from '../format';
+import { codeDigits, formatServiceCode } from '../format';
 import {
   Alert,
   Button,
@@ -79,6 +79,7 @@ export function serviceBody(
   kept?: Service['ibsCbs'],
 ): ServiceInput {
   const t = (field: Text) => text[field].trim();
+  const digits = (field: Text) => codeDigits(text[field]);
   const exportDone = EXPORT_FIELDS.every((field) => exp[field] !== '');
   const defaults = ibsCbsDefaults(code);
   const ibsCbs =
@@ -92,10 +93,10 @@ export function serviceBody(
   return {
     name: t('name'),
     nationalTaxCode: code,
-    ...(t('municipalTaxCode') ? { municipalTaxCode: t('municipalTaxCode') } : {}),
-    ...(t('nbsCode') ? { nbsCode: t('nbsCode') } : {}),
+    ...(digits('municipalTaxCode') ? { municipalTaxCode: digits('municipalTaxCode') } : {}),
+    ...(digits('nbsCode') ? { nbsCode: digits('nbsCode') } : {}),
     description: t('description'),
-    ...(t('pisCofinsCst') ? { pisCofinsCst: t('pisCofinsCst') } : {}),
+    ...(digits('pisCofinsCst') ? { pisCofinsCst: digits('pisCofinsCst') } : {}),
     ...(ibsCbs
       ? { ibsCbs: { operationCode: t('operationCode'), cst: t('cst'), classCode: t('classCode') } }
       : {}),

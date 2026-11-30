@@ -1,6 +1,13 @@
 import { type IbsCbsDefaults, ibsCbsDefaults } from '@notaflow/provider-nacional/simples';
 import type { Customer, FiscalConfig, Service, ServiceCode, ServiceExport } from '../api';
-import { centsInput, formatServiceCode, parseCents, parsePercent, percentInput } from '../format';
+import {
+  centsInput,
+  codeDigits,
+  formatServiceCode,
+  parseCents,
+  parsePercent,
+  percentInput,
+} from '../format';
 
 export type ExportField = keyof ServiceExport;
 export const EXPORT_FIELDS: ExportField[] = [
@@ -156,7 +163,7 @@ export function completeBody(
   }
   const overrides: Record<string, unknown> = {};
   const changed = (field: 'municipalTaxCode' | 'nbsCode' | 'pisCofinsCst', label: string) => {
-    const value = more[field].trim();
+    const value = codeDigits(more[field]);
     if (value && value !== (service[field] ?? '')) {
       overrides[field] = value;
       changes.push(`${label}: ${value}`);

@@ -145,8 +145,25 @@ export const ERROR_TEXT: Record<string, string> = {
   name_too_long: 'O nome pode ter até 200 caracteres.',
 };
 
+// The last segment of a Fastify schema error path, as the form labels it.
+const FIELD_LABEL: Record<string, string> = {
+  nbsCode: 'NBS',
+  municipalTaxCode: 'Código municipal',
+  pisCofinsCst: 'CST do PIS/COFINS',
+};
+
+function badRequestText(detail: unknown): string {
+  const field =
+    typeof detail === 'string' ? /^body\/(?:\w+\/)*(\w+) /.exec(detail)?.[1] : undefined;
+  const label = field ? FIELD_LABEL[field] : undefined;
+  return label
+    ? `O campo ${label} está num formato inválido. Corrija e tente de novo.`
+    : 'Algum campo está num formato inválido. Revise os dados e tente de novo.';
+}
+
 export function errorText(error: unknown): string {
   if (error instanceof ApiError) {
+    if (error.code === 'bad_request') return badRequestText(error.body.detail);
     const text = ERROR_TEXT[error.code] ?? `Erro inesperado (${error.code}).`;
     const { expectedCents, rate, rateDate } = error.body;
     if (error.code === 'amount_ptax_mismatch' && typeof expectedCents === 'number') {
