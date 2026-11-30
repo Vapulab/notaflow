@@ -6,6 +6,8 @@ export interface DpsFacts {
   municipality: string;
   cnpj: string;
   serviceAmount: string;
+  nationalTaxCode: string;
+  hasWorkSite: boolean;
 }
 
 function first(scope: Element, name: string): Element | undefined {
@@ -20,10 +22,17 @@ export function readDps(xml: string): DpsFacts {
   const municipality = info ? first(info, 'cLocEmi')?.textContent : undefined;
   const serviceAmount = info ? first(info, 'vServ')?.textContent : undefined;
   const id = info?.getAttribute('Id');
-  if (!id || !cnpj || !municipality || !serviceAmount) {
+  if (!info || !id || !cnpj || !municipality || !serviceAmount) {
     throw new Error('Not a DPS the fake can read.');
   }
-  return { id, municipality, cnpj, serviceAmount };
+  return {
+    id,
+    municipality,
+    cnpj,
+    serviceAmount,
+    nationalTaxCode: first(info, 'cTribNac')?.textContent ?? '',
+    hasWorkSite: first(info, 'obra') !== undefined,
+  };
 }
 
 export function stripDeclarationAndSignature(xml: string): string {

@@ -5,6 +5,7 @@ import {
   formatBrasiliaDateTime,
   gunzipBase64,
   gzipBase64,
+  needsWorkSite,
 } from '@notaflow/provider-nacional';
 import { buildAccessKey, buildEventXml, buildNfseXml, readDps } from './fakeXml';
 
@@ -49,6 +50,9 @@ type Handler = (match: RegExpMatchArray, body: string, url: URL) => Reply;
 
 const E0014 =
   'Conjunto de Série, Número, Código do Município Emissor e CNPJ/CPF informado nesta DPS já existe em uma NFS-e gerada a partir de uma DPS enviada anteriormente.';
+
+const E0370 =
+  'O grupo de informações de obra é obrigatório quando o código de tributação nacional pertencer a um dos subitens 07.02.01, 07.02.02, 07.04.01, 07.05.01, 07.05.02, 07.06.01, 07.06.02, 07.07.01, 07.08.01, 07.17.01, 07.19.01, 14.14.03 e 14.14.04 da lista de serviços.';
 
 export class FakeState {
   invoices = new Map<string, FakeInvoice>();
@@ -103,6 +107,7 @@ export async function startFakeNacional(
       return reject(400, 'E1229', 'Xml não está utilizando codificação UTF-8.');
     }
     const dps = readDps(dpsXml);
+    if (needsWorkSite(dps.nationalTaxCode) && !dps.hasWorkSite) return reject(400, 'E0370', E0370);
     if (state.keysByDpsId.has(dps.id)) {
       return {
         status: 400,
