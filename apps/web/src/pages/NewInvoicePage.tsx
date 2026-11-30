@@ -1,3 +1,4 @@
+import { needsWorkSite } from '@notaflow/provider-nacional/simples';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import {
   api,
@@ -8,6 +9,7 @@ import {
   type IssRetention,
   type Service,
   type ServiceCode,
+  type WorkSite,
 } from '../api';
 import { AmountInput, currencySymbol } from '../components/AmountInput';
 import { DiscardPendingDialog } from '../components/DiscardPendingDialog';
@@ -28,6 +30,7 @@ import {
   formatCompetence,
   formatDate,
   formatServiceCode,
+  formatWorkSite,
   issMinimumHint,
   parseCents,
   parsePercent,
@@ -36,6 +39,13 @@ import {
 } from '../format';
 import { routeHref } from '../router';
 import { ServiceDialog } from './ServiceDialog';
+import {
+  emptyWorkSite,
+  workSiteDraft,
+  WorkSiteFields,
+  workSiteOf,
+  type WorkSiteDraft,
+} from './WorkSiteFields';
 import {
   Alert,
   Button,
@@ -87,6 +97,9 @@ interface Form {
   more: Complete | null; // "Mais opções", null while closed
   // The customer whose last invoice set the ISS retention of this form; set once per customer.
   retentionFrom?: { customerId: string; issRate: number | null };
+  workSite?: WorkSiteDraft;
+  // The customer whose last invoice filled the obra block; set once per customer.
+  workSiteFrom?: string;
 }
 
 const customerOption = (c: Customer): ComboboxOption => ({
@@ -258,6 +271,31 @@ function NewInvoiceFlow(props: { accountId: string; emitters: Emitter[]; custome
     };
   }, [base, customerId, fiscalConfig, services.data]);
 
+  // The obra of the last issued invoice to this customer fills an untouched obra block.
+  const workSiteCustomer = form.customer?.id ?? null;
+  const workSiteCode = form.more?.code?.code ?? service?.nationalTaxCode ?? '';
+  const asksWorkSite = needsWorkSite(workSiteCode);
+  useEffect(() => {
+    if (!asksWorkSite || !workSiteCustomer || reviewing.current) return;
+    let live = true;
+    api
+      .get<WorkSite | null>(`${base}/customers/${encodeURIComponent(workSiteCustomer)}/work-site`)
+      .then(
+        (answer) => {
+          if (!live || !answer || typeof answer !== 'object' || !('kind' in answer)) return;
+          setForm((f) =>
+            f.customer?.id !== workSiteCustomer || f.workSiteFrom === workSiteCustomer
+              ? f
+              : { ...f, workSite: workSiteDraft(answer), workSiteFrom: workSiteCustomer },
+          );
+        },
+        () => {},
+      );
+    return () => {
+      live = false;
+    };
+  }, [asksWorkSite, base, workSiteCustomer]);
+
   if (send.result) {
     return (
       <IssueResultView
@@ -315,6 +353,9 @@ function NewInvoiceFlow(props: { accountId: string; emitters: Emitter[]; custome
   const setMore = (patch: Partial<Complete>) =>
     setForm((f) => (f.more ? { ...f, more: { ...f.more, ...patch } } : f));
   const effectiveCode = more?.code?.code ?? service?.nationalTaxCode ?? '';
+  const workSiteDraftValue = form.workSite ?? emptyWorkSite();
+  const workSiteCheck = asksWorkSite ? workSiteOf(workSiteDraftValue) : null;
+  const workSite = workSiteCheck && 'site' in workSiteCheck ? workSiteCheck.site : null;
 
   const valid =
     complete !== null &&
@@ -325,6 +366,7 @@ function NewInvoiceFlow(props: { accountId: string; emitters: Emitter[]; custome
     form.description.trim() !== '' &&
     brlCents !== null &&
     brlCents > 0 &&
+    (!asksWorkSite || workSite !== null) &&
     (!abroad || (foreignCents !== null && foreignCents > 0 && rate !== null && !rateLoading));
 
   function chooseService(serviceId: string) {
@@ -368,6 +410,7 @@ function NewInvoiceFlow(props: { accountId: string; emitters: Emitter[]; custome
         ? { foreignCurrency: form.currencyCode, foreignAmountCents: foreignCents }
         : {}),
       description: form.description.trim(),
+      ...(workSite ? { workSite } : {}),
       // A typed Simples percent replaces the computed one.
       ...complete?.body,
     });
@@ -403,6 +446,7 @@ function NewInvoiceFlow(props: { accountId: string; emitters: Emitter[]; custome
           : rateText,
       ],
       ['ISS', issLine],
+      ...(workSite ? [['Obra', formatWorkSite(workSite)] as [string, string]] : []),
     ];
     return (
       <>
@@ -615,6 +659,13 @@ function NewInvoiceFlow(props: { accountId: string; emitters: Emitter[]; custome
             )}
             {rateError && <Alert variant="warning">{rateError}</Alert>}
           </div>
+        )}
+        {asksWorkSite && (
+          <WorkSiteFields
+            base={base}
+            value={workSiteDraftValue}
+            onChange={(next) => set('workSite', next)}
+          />
         )}
         <Field label="Valor em reais">
           <AmountInput

@@ -10,6 +10,7 @@ import {
   formatDate,
   formatDateTime,
   formatServiceCode,
+  formatWorkSite,
   parseCents,
   parsePercent,
   percentInput,
@@ -77,4 +78,19 @@ test('formatCnpj punctuates 14 characters and leaves anything else as it is', ()
   expect(formatCnpj('12345678000195')).toBe('12.345.678/0001-95');
   expect(formatCnpj('12ABC34501DE35')).toBe('12.ABC.345/01DE-35');
   expect(formatCnpj('123')).toBe('123');
+});
+
+test('formatWorkSite writes one line for each kind of obra', () => {
+  expect(formatWorkSite({ kind: 'cno', code: 'CNO-1' })).toBe('CNO/CEI CNO-1');
+  expect(formatWorkSite({ kind: 'cib', code: 'AB12CD34' })).toBe('CIB AB12CD34');
+  expect(
+    formatWorkSite({
+      kind: 'address',
+      zip: '86010000',
+      street: 'Rua A',
+      number: '10',
+      district: 'Centro',
+      propertyRegistration: '123',
+    }),
+  ).toBe('Rua A, 10, Centro, CEP 86010-000, inscrição imobiliária 123');
 });

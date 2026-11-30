@@ -245,7 +245,21 @@ export interface Draft {
   description: string;
   customer: Party | null;
   foreign: { currency: string; currencyCode: string; amountCents: number } | null;
+  workSite?: WorkSite | null;
 }
+
+// The obra group of the DPS; propertyRegistration is inscImobFisc.
+export type WorkSite = { propertyRegistration?: string } & (
+  | { kind: 'cno' | 'cib'; code: string }
+  | {
+      kind: 'address';
+      zip: string;
+      street: string;
+      number: string;
+      complement?: string;
+      district: string;
+    }
+);
 
 export interface ExchangeRate {
   currency: string;

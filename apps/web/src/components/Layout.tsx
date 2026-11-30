@@ -96,6 +96,10 @@ export const ERROR_TEXT: Record<string, string> = {
     'O valor em reais deve ser o valor em moeda estrangeira pela cotação PTAX de venda da data de competência. Busque a cotação de novo.',
   invalid_competence: 'A competência não é uma data válida.',
   invalid_description: 'Informe uma descrição do serviço.',
+  work_site_required: 'Este serviço exige os dados da obra.',
+  work_site_not_allowed: 'Só um serviço de obra leva os dados da obra.',
+  invalid_work_site:
+    'Confira os dados da obra: o CIB tem 8 letras ou números, e nenhum campo fica em branco.',
   foreign_amount_not_allowed: 'Cliente no Brasil: a nota é só em reais.',
   emitter_not_simples:
     'Este emitente não é ME/EPP do Simples Nacional. O NotaFlow ainda não emite para MEI e outros regimes; veja em notaflow.vapulab.com/guia quando isso muda.',

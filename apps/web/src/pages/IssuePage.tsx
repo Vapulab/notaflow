@@ -14,6 +14,7 @@ import {
   formatCents,
   formatCompetence,
   formatDate,
+  formatWorkSite,
   parseCents,
 } from '../format';
 import {
@@ -321,6 +322,9 @@ function IssueFlow(props: {
             ))}
           </Select>
         </Field>
+        {draft.workSite && (
+          <p className="text-sm text-muted">Obra: {formatWorkSite(draft.workSite)}</p>
+        )}
         <div>
           <Button type="submit" variant="primary" disabled={!valid}>
             Revisar
