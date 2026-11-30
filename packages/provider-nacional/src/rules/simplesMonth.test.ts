@@ -533,16 +533,18 @@ describe('simplesMonth', () => {
   });
 });
 
-test('the browser entry exports the calculation, the month helpers, and the CNAE hint', () => {
+test('the browser entry exports the calculation, the month helpers, the CNAE hint, and the obra rule', () => {
   expect(Object.keys(simples).sort()).toEqual([
     'BAND6_ISS',
     'SIMPLES_ANNEXES',
+    'WORK_SITE_CODES',
     'addMonths',
     'annexRule',
     'fatorR',
     'ibsCbsDefaults',
     'monthIndex',
     'monthName',
+    'needsWorkSite',
     'rbt12Window',
     'simplesBand',
     'simplesBreakdown',

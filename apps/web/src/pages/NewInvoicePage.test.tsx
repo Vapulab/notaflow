@@ -843,3 +843,162 @@ test('a customer without a retained history starts as before, and another custom
   expect(screen.queryByText(/A última nota para este cliente/)).toBeNull();
   expect(screen.getByText('ISS no DAS (não retido)')).toBeTruthy();
 });
+
+const construction = { ...service, nationalTaxCode: '070201', description: 'Reforma' };
+
+test('a construction service asks for the obra, blocks the review without it, and sends it', async () => {
+  const calls = stubApi(
+    routes({
+      [`${base}/emitters/em1/services`]: [construction],
+      [`${base}/customers/c1/work-site`]: null,
+      [`${base}/invoices/new`]: { id: 'new1', status: 'issued' },
+    }),
+  );
+  renderWithMe(<NewInvoicePage accountId="acc" />, meFor('user'));
+  const user = userEvent.setup();
+  await fillBrazil(user);
+  expect(await screen.findByText('Dados da obra')).toBeTruthy();
+  expect(screen.getByLabelText('CIB')).toBeTruthy();
+  expect(screen.getByLabelText('Endereço da obra')).toBeTruthy();
+  expect(screen.getByText('Informe o CNO ou CEI da obra.')).toBeTruthy();
+  expect((screen.getByRole('button', { name: 'Revisar' }) as HTMLButtonElement).disabled).toBe(
+    true,
+  );
+  await user.type(screen.getByLabelText('CNO ou CEI da obra'), '51.234.56789/01');
+  await user.type(screen.getByLabelText('Inscrição imobiliária (opcional)'), '123');
+  await user.click(screen.getByRole('button', { name: 'Revisar' }));
+  expect(
+    within(screen.getByRole('table')).getByText(
+      'CNO/CEI 51.234.56789/01, inscrição imobiliária 123',
+    ),
+  ).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Emitir nota' }));
+  await waitFor(() => expect(sent(calls)).toHaveLength(1));
+  const body = JSON.parse(String(sent(calls)[0]?.init?.body)) as Record<string, unknown>;
+  expect(body.workSite).toEqual({
+    kind: 'cno',
+    code: '51.234.56789/01',
+    propertyRegistration: '123',
+  });
+});
+
+test('a service outside the list has no obra block', async () => {
+  stubApi(routes());
+  renderWithMe(<NewInvoicePage accountId="acc" />, meFor('user'));
+  const user = userEvent.setup();
+  await fillBrazil(user);
+  expect(screen.queryByText('Dados da obra')).toBeNull();
+});
+
+test('the obra starts with the one of the last invoice to the customer', async () => {
+  stubApi(
+    routes({
+      [`${base}/emitters/em1/services`]: [construction],
+      [`${base}/customers/c1/work-site`]: {
+        kind: 'address',
+        zip: '86010000',
+        street: 'Rua A',
+        number: '10',
+        district: 'Centro',
+      },
+    }),
+  );
+  renderWithMe(<NewInvoicePage accountId="acc" />, meFor('user'));
+  const user = userEvent.setup();
+  await fillBrazil(user);
+  await waitFor(() =>
+    expect((screen.getByLabelText('Endereço da obra') as HTMLInputElement).checked).toBe(true),
+  );
+  expect((screen.getByLabelText('Logradouro da obra') as HTMLInputElement).value).toBe('Rua A');
+  expect((screen.getByLabelText('CEP da obra') as HTMLInputElement).value).toBe('86010-000');
+});
+
+test('a code changed under Mais opções to one outside the list drops the obra', async () => {
+  const calls = stubApi(
+    routes({
+      [`${base}/emitters/em1/services`]: [construction],
+      [`${base}/customers/c1/work-site`]: { kind: 'cno', code: 'CNO-1' },
+      [`${base}/invoices/new`]: { id: 'new1', status: 'issued' },
+      [`${base}/service-codes`]: [
+        { code: '071002', description: 'Limpeza, manutenção e conservação de imóveis.' },
+      ],
+    }),
+  );
+  renderWithMe(<NewInvoicePage accountId="acc" />, meFor('user'));
+  const user = userEvent.setup();
+  await fillBrazil(user);
+  await waitFor(() =>
+    expect((screen.getByLabelText('CNO ou CEI da obra') as HTMLInputElement).value).toBe('CNO-1'),
+  );
+  await openMore(user);
+  await user.type(screen.getByRole('combobox', { name: 'Código nacional' }), 'limpeza');
+  await user.click(await screen.findByRole('option', { name: /07\.10\.02/ }));
+  expect(screen.queryByText('Dados da obra')).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Revisar' }));
+  await user.click(screen.getByRole('button', { name: 'Emitir nota' }));
+  await waitFor(() => expect(sent(calls)).toHaveLength(1));
+  const body = JSON.parse(String(sent(calls)[0]?.init?.body)) as Record<string, unknown>;
+  expect(body).not.toHaveProperty('workSite');
+});
+
+test('the server asking for the obra shows the reason', async () => {
+  stubApi(
+    routes({
+      [`${base}/emitters/em1/services`]: [construction],
+      [`${base}/customers/c1/work-site`]: { kind: 'cib', code: 'AB12CD34' },
+      [`${base}/invoices/new`]: { error: 'work_site_required' },
+    }),
+  );
+  renderWithMe(<NewInvoicePage accountId="acc" />, meFor('user'));
+  const user = userEvent.setup();
+  await fillBrazil(user);
+  await waitFor(() =>
+    expect((screen.getByLabelText('CIB') as HTMLInputElement).checked).toBe(true),
+  );
+  await user.click(screen.getByRole('button', { name: 'Revisar' }));
+  await user.click(screen.getByRole('button', { name: 'Emitir nota' }));
+  expect(await screen.findByText('Este serviço exige os dados da obra.')).toBeTruthy();
+});
+
+test('the obra of one customer does not carry to a customer without one', async () => {
+  const calls = stubApi(
+    routes({
+      [`${base}/customers`]: [
+        brazil,
+        { ...brazil, id: 'c3', document: '44555666000177', name: 'Outro Cliente Ltda' },
+      ],
+      [`${base}/emitters/em1/services`]: [construction],
+      [`${base}/customers/c1/work-site`]: { kind: 'cno', code: 'CNO-1' },
+      [`${base}/customers/c3/work-site`]: null,
+      [`${base}/invoices/new`]: { id: 'new1', status: 'issued' },
+    }),
+  );
+  renderWithMe(<NewInvoicePage accountId="acc" />, meFor('user'));
+  const user = userEvent.setup();
+  await fillBrazil(user);
+  await waitFor(() =>
+    expect((screen.getByLabelText('CNO ou CEI da obra') as HTMLInputElement).value).toBe('CNO-1'),
+  );
+  await user.clear(screen.getByRole('combobox', { name: 'Cliente' }));
+  await pickCustomer(user, 'Outro Cliente Ltda');
+  await waitFor(() =>
+    expect((screen.getByLabelText('CNO ou CEI da obra') as HTMLInputElement).value).toBe(''),
+  );
+  expect(calls.some((c) => c.url.endsWith('/customers/c3/work-site'))).toBe(true);
+});
+
+test('typed obra data is not replaced by the history of a customer picked after', async () => {
+  stubApi(
+    routes({
+      [`${base}/emitters/em1/services`]: [construction],
+      [`${base}/customers/c1/work-site`]: { kind: 'cno', code: 'CNO-1' },
+    }),
+  );
+  renderWithMe(<NewInvoicePage accountId="acc" />, meFor('user'));
+  const user = userEvent.setup();
+  await user.selectOptions(await screen.findByLabelText('Serviço'), 's1');
+  await user.type(screen.getByLabelText('CNO ou CEI da obra'), 'TYPED-9');
+  await pickCustomer(user, 'Cliente Teste Ltda');
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect((screen.getByLabelText('CNO ou CEI da obra') as HTMLInputElement).value).toBe('TYPED-9');
+});

@@ -74,4 +74,6 @@ Decision (2026-10-10, Lincoln): the BRL amount is always the PTAX of the compete
 
 `GET /api/accounts/:accountId/customers/:customerId/iss-retention` reads the last issued invoice of the emitter to a CNPJ customer and answers `{ retained: true, issRate }` (hundredths, from `pAliq`) when that invoice had the ISS retained, else `{ retained: false }`. A cancelled invoice does not count. Nova nota uses it to start with "ISS retido pelo cliente" checked, and warns when the user unchecks it.
 
+`GET /api/accounts/:accountId/customers/:customerId/work-site` reads the `serv/obra` group of the same last issued invoice and answers the work site, or `null`. Nova nota uses it to start the "Dados da obra" block when the code is in the E0370 list (`needsWorkSite`). The server answers `work_site_required` when such a code has no work site, `work_site_not_allowed` when another code has one, and `invalid_work_site` for a CIB that is not 8 characters `[0-9A-Z]` or a blank text.
+
 Code: `apps/server/src/issue/`, `packages/provider-nacional/src/template/`, `packages/provider-nacional/src/NacionalIssuer.ts`.

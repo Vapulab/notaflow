@@ -27,3 +27,4 @@ export {
   type TaxSplit,
 } from './rules/simplesRates';
 export { type IbsCbsDefaults, ibsCbsDefaults } from './rules/ibsCbsDefaults';
+export { needsWorkSite, WORK_SITE_CODES } from './rules/workSite';

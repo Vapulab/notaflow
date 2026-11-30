@@ -57,6 +57,20 @@ describe('issue', () => {
     });
   });
 
+  test('refuses a construction DPS without the obra group with E0370, like the real Sefin', async () => {
+    const construction = { ...dpsInput.service, nationalTaxCode: '070201' };
+    expect(
+      await client.issue(buildDpsXml({ ...dpsInput, service: construction }).xml),
+    ).toMatchObject({
+      kind: 'rejected',
+      errors: [{ codigo: 'E0370', descricao: expect.stringContaining('07.02.01') }],
+    });
+    const withSite = { ...construction, workSite: { kind: 'cno' as const, code: 'CNO-1' } };
+    expect((await client.issue(buildDpsXml({ ...dpsInput, service: withSite }).xml)).kind).toBe(
+      'issued',
+    );
+  });
+
   test('numbers NFS-e per fake instance from 1', async () => {
     await client.issue(buildDpsXml(dpsInput).xml);
     const second = await client.issue(buildDpsXml({ ...dpsInput, number: 2 }).xml);

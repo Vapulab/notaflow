@@ -2,6 +2,7 @@ import type { NewInvoiceInput } from '@notaflow/core';
 import type { ForeignTrade } from '../dps/types';
 import { isDomestic } from '../dps/isDomestic';
 import { ibsCbsDefaults } from '../rules/ibsCbsDefaults';
+import { needsWorkSite } from '../rules/workSite';
 import { percentText } from '../rules/simplesBands';
 import { minimumIssRate, taxRules } from '../rules/taxRules';
 import { toDpsCustomer } from './applyTemplate';
@@ -44,6 +45,12 @@ export function buildTemplate(input: NewInvoiceInput): DpsTemplate {
   ) {
     throw new RangeError('The ISS rate is below the legal minimum for this service.');
   }
+  if (needsWorkSite(service.nationalTaxCode) && !service.workSite) {
+    throw new RangeError('This service needs the work data (obra).');
+  }
+  if (!needsWorkSite(service.nationalTaxCode) && service.workSite) {
+    throw new RangeError('Only a construction service takes the work data (obra).');
+  }
   const inss = input.inssRetainedCents;
   if (inss !== undefined && customer.document?.type !== 'CNPJ') {
     throw new RangeError('Only a CNPJ customer retains the INSS.');
@@ -78,6 +85,7 @@ export function buildTemplate(input: NewInvoiceInput): DpsTemplate {
       description: service.description,
       ...(service.nbsCode ? { nbsCode: service.nbsCode } : {}),
       ...(rules.foreignTrade ? { foreignTrade: foreignTradeOf(input) } : {}),
+      ...(service.workSite ? { workSite: service.workSite } : {}),
     },
     serviceCents: input.serviceCents,
     tax: {

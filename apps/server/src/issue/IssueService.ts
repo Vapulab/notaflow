@@ -6,11 +6,13 @@ import type {
   IssueSource,
   NewInvoiceInput,
   PartyAddress,
+  WorkSite,
 } from '@notaflow/core';
 import {
   type DpsTemplate,
   formatBrasiliaDate,
   minimumIssRate,
+  needsWorkSite,
   parseNfseXml,
   readTemplate,
   simplesIssRate,
@@ -54,6 +56,7 @@ export interface NewInvoiceRequest {
   issRetained?: boolean;
   inssRetainedCents?: number;
   description?: string;
+  workSite?: WorkSite;
   // Complete mode: replaces these fields of the saved service for this invoice only.
   overrides?: Partial<
     Pick<
@@ -108,6 +111,7 @@ export class IssueService {
       serviceCents: template.serviceCents,
       description: template.service.description,
       customer: parseNfseXml(xml).customer,
+      workSite: template.service.workSite ?? null,
       foreign: foreignTrade
         ? {
             currency: BACEN_CURRENCY[foreignTrade.currency] ?? foreignTrade.currency,
@@ -248,6 +252,7 @@ export class IssueService {
     }
     const service = { ...saved, ...input.overrides };
     if (!serviceCode(service.nationalTaxCode)) throw new HttpError(400, 'unknown_service_code');
+    const workSite = checkWorkSite(service.nationalTaxCode, input.workSite);
     const customerRow = this.customers.get(ctx, input.customerId);
     if (!customerRow || customerRow.emitterId !== emitter.id) {
       throw new HttpError(404, 'customer_not_found');
@@ -356,6 +361,7 @@ export class IssueService {
         ...(service.export && (abroad || !input.overrides?.ibsCbs)
           ? { export: service.export }
           : {}),
+        ...(workSite ? { workSite } : {}),
       },
       customer,
       serviceCents: input.serviceCents,
@@ -749,6 +755,38 @@ function checkCompetence(competence: string, now: Date): void {
   if (competence > formatBrasiliaDate(new Date(now.getTime() - 60_000))) {
     throw new HttpError(400, 'competence_after_issue');
   }
+}
+
+function checkWorkSite(code: string, site: WorkSite | undefined): WorkSite | undefined {
+  if (!site) {
+    if (needsWorkSite(code)) throw new HttpError(400, 'work_site_required');
+    return undefined;
+  }
+  if (!needsWorkSite(code)) throw new HttpError(400, 'work_site_not_allowed');
+  const clean = (value: string | undefined) => {
+    if (value === undefined) return undefined;
+    const text = xsdDescription(value);
+    if (text === null) throw new HttpError(400, 'invalid_work_site');
+    return text;
+  };
+  const propertyRegistration = clean(site.propertyRegistration);
+  const registration = propertyRegistration ? { propertyRegistration } : {};
+  if (site.kind === 'cno') return { kind: 'cno', code: clean(site.code) ?? '', ...registration };
+  if (site.kind === 'cib') {
+    const code = site.code.trim().toUpperCase();
+    if (!/^[0-9A-Z]{8}$/.test(code)) throw new HttpError(400, 'invalid_work_site');
+    return { kind: 'cib', code, ...registration };
+  }
+  const complement = clean(site.complement);
+  return {
+    kind: 'address',
+    zip: site.zip,
+    street: clean(site.street) ?? '',
+    number: clean(site.number) ?? '',
+    ...(complement ? { complement } : {}),
+    district: clean(site.district) ?? '',
+    ...registration,
+  };
 }
 
 function checkDescription(description: string | undefined): string | undefined {

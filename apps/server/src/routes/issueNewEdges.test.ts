@@ -323,6 +323,7 @@ test('a retained ISS below 2% is refused, except for the services the law exempt
       serviceId: works.json<{ id: string }>().id,
       issRetained: true,
       issRate: 150,
+      workSite: { kind: 'cno', code: 'CNO-1' },
     }),
   );
   expect(allowed.json()).toMatchObject({ status: 'issued' });

@@ -1,3 +1,5 @@
+import type { WorkSite } from './api';
+
 const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
 export function formatCents(cents: number): string {
@@ -95,6 +97,24 @@ export function parsePercent(text: string): number | null {
 
 export function formatServiceCode(code: string): string {
   return code.replace(/^(\d{2})(\d{2})(\d{2})$/, '$1.$2.$3');
+}
+
+export function formatWorkSite(site: WorkSite): string {
+  const main =
+    site.kind === 'address'
+      ? [
+          site.street,
+          site.number,
+          site.complement,
+          site.district,
+          `CEP ${site.zip.slice(0, 5)}-${site.zip.slice(5)}`,
+        ]
+          .filter(Boolean)
+          .join(', ')
+      : `${site.kind === 'cno' ? 'CNO/CEI' : 'CIB'} ${site.code}`;
+  return site.propertyRegistration
+    ? `${main}, inscrição imobiliária ${site.propertyRegistration}`
+    : main;
 }
 
 // A hint only, mirroring LC 116 art. 8-A on the server, which decides: 2,00% except subitems 7.02, 7.05, 16.01.

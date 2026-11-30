@@ -264,3 +264,15 @@ test('the review says the customer gets an e-mail, with a link to the setting, o
     screen.queryByText(/O tomador vai receber por e-mail, se a nota tiver o e-mail dele/),
   ).toBeNull();
 });
+
+test('a copy of an invoice with the obra group shows the work site', async () => {
+  stubApi({
+    ...base,
+    '/api/accounts/acc/invoices/inv1/draft': {
+      ...draft,
+      workSite: { kind: 'cno', code: 'CNO-1' },
+    },
+  });
+  renderWithMe(<IssuePage accountId="acc" invoiceId="inv1" />, meFor('admin'));
+  expect(await screen.findByText('Obra: CNO/CEI CNO-1')).toBeTruthy();
+});

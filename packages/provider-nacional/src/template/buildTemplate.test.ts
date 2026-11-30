@@ -5,7 +5,12 @@ import { validateAgainstXsd } from '../../test/xsd';
 import { buildDpsXml } from '../dps/buildDpsXml';
 import { buildTemplate } from './buildTemplate';
 import type { DpsLayout } from '../dps/layout';
-import { readTemplate, type DpsTemplate } from './readTemplate';
+import {
+  readTemplate,
+  readWorkSite,
+  TemplateUnsupportedError,
+  type DpsTemplate,
+} from './readTemplate';
 
 const domestic: NewInvoiceInput = {
   competence: '2026-10-31',
@@ -230,7 +235,11 @@ describe('buildTemplate', () => {
     expect(() => buildTemplate({ ...regular, issRetained: true, issRate: 199 })).toThrow(
       RangeError,
     );
-    const works = { ...domestic.service, nationalTaxCode: '070202' };
+    const works = {
+      ...domestic.service,
+      nationalTaxCode: '070202',
+      workSite: { kind: 'cno' as const, code: 'CNO-1' },
+    };
     expect(
       buildTemplate({ ...domestic, service: works, issRetained: true, issRate: 150 }).tax,
     ).toMatchObject({ issRatePercent: '1.50' });
@@ -377,5 +386,129 @@ describe('buildTemplate', () => {
 
   test('a 2027 competence is refused', () => {
     expect(() => buildTemplate({ ...domestic, competence: '2027-01-04' })).toThrow(/2027/);
+  });
+});
+
+describe('the obra group', () => {
+  const construction: NewInvoiceInput = {
+    ...domestic,
+    service: { ...domestic.service, nationalTaxCode: '070201', nbsCode: '115022000' },
+  };
+  const withSite = (workSite: NonNullable<NewInvoiceInput['service']['workSite']>) =>
+    buildTemplate({ ...construction, service: { ...construction.service, workSite } });
+
+  test('a CNO with the property registration is valid and reads back', () => {
+    const template = withSite({ kind: 'cno', code: 'CNO-1', propertyRegistration: '123' });
+    expect(template.service.workSite).toEqual({
+      kind: 'cno',
+      code: 'CNO-1',
+      propertyRegistration: '123',
+    });
+    expect(dpsXml(template, 'nt009')).toContain(
+      '<obra><inscImobFisc>123</inscImobFisc><cObra>CNO-1</cObra></obra></serv>',
+    );
+    expectValidAndInverse(template);
+  });
+
+  test('a CIB is valid and reads back', () => {
+    const template = withSite({ kind: 'cib', code: 'AB12CD34' });
+    expect(dpsXml(template, 'nt004')).toContain('<obra><cCIB>AB12CD34</cCIB></obra></serv>');
+    expectValidAndInverse(template);
+  });
+
+  test('an address is escaped, valid, and reads back', () => {
+    const template = withSite({
+      kind: 'address',
+      zip: '86010000',
+      street: 'Rua A & B',
+      number: '10',
+      district: 'Centro',
+    });
+    expect(dpsXml(template, 'nt009')).toContain(
+      '<obra><end><CEP>86010000</CEP><xLgr>Rua A &amp; B</xLgr><nro>10</nro><xBairro>Centro</xBairro></end></obra>',
+    );
+    expectValidAndInverse(template);
+    expectValidAndInverse(
+      withSite({
+        kind: 'address',
+        zip: '86010000',
+        street: 'Rua A',
+        number: 'S/N',
+        complement: 'Bloco 2',
+        district: 'Centro',
+      }),
+    );
+  });
+
+  test('a construction service without the work data is refused', () => {
+    expect(() => buildTemplate(construction)).toThrow(
+      new RangeError('This service needs the work data (obra).'),
+    );
+  });
+
+  test('a service outside the E0370 list refuses the work data', () => {
+    expect(() =>
+      buildTemplate({
+        ...domestic,
+        service: { ...domestic.service, workSite: { kind: 'cno', code: 'CNO-1' } },
+      }),
+    ).toThrow(new RangeError('Only a construction service takes the work data (obra).'));
+  });
+
+  test('a DPS without the group has no obra', () => {
+    expect(dpsXml(buildTemplate(domestic), 'nt009')).not.toContain('<obra>');
+  });
+
+  test('a work site abroad cannot be copied', () => {
+    const template = withSite({ kind: 'cno', code: 'CNO-1' });
+    const envelope = readFixture('NFSE_EXPORT_FULL.xml').replace(
+      /<DPS [\s\S]*<\/DPS>/,
+      dpsXml(template, 'nt009').replace(
+        '<cObra>CNO-1</cObra>',
+        '<end><endExt><cEndPost>1</cEndPost><xCidade>X</xCidade><xEstProvReg>Y</xEstProvReg></endExt><xLgr>A</xLgr><nro>1</nro><xBairro>B</xBairro></end>',
+      ),
+    );
+    expect(() => readTemplate(envelope)).toThrow(TemplateUnsupportedError);
+  });
+});
+
+describe('readWorkSite', () => {
+  const construction: NewInvoiceInput = {
+    ...domestic,
+    service: { ...domestic.service, nationalTaxCode: '070201', nbsCode: '115022000' },
+  };
+  const nfseWith = (workSite?: NonNullable<NewInvoiceInput['service']['workSite']>) =>
+    readFixture('NFSE_EXPORT_FULL.xml').replace(
+      /<DPS [\s\S]*<\/DPS>/,
+      dpsXml(
+        buildTemplate(
+          workSite ? { ...construction, service: { ...construction.service, workSite } } : domestic,
+        ),
+        'nt009',
+      ),
+    );
+
+  test('reads each kind of work site', () => {
+    const sites = [
+      { kind: 'cno' as const, code: 'CNO-1', propertyRegistration: '7' },
+      { kind: 'cib' as const, code: 'AB12CD34' },
+      {
+        kind: 'address' as const,
+        zip: '86010000',
+        street: 'Rua A',
+        number: '1',
+        district: 'Centro',
+      },
+    ];
+    for (const site of sites) expect(readWorkSite(nfseWith(site))).toEqual(site);
+  });
+
+  test('no group, or a work site abroad, gives null', () => {
+    expect(readWorkSite(nfseWith())).toBeNull();
+    const abroad = nfseWith({ kind: 'cno', code: 'CNO-1' }).replace(
+      '<cObra>CNO-1</cObra>',
+      '<end><endExt><cEndPost>1</cEndPost><xCidade>X</xCidade><xEstProvReg>Y</xEstProvReg></endExt><xLgr>A</xLgr><nro>1</nro><xBairro>B</xBairro></end>',
+    );
+    expect(readWorkSite(abroad)).toBeNull();
   });
 });
