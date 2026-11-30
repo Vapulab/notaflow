@@ -423,6 +423,38 @@ test('Mais opções: another Simples percent and changed service codes go as ove
   expect(body.overrides).toEqual({ nationalTaxCode: '010701', nbsCode: '115022000' });
 });
 
+test('Mais opções: a code typed with dots goes as digits', async () => {
+  const calls = stubApi(routes({ [`${base}/invoices/new`]: { id: 'new1', status: 'issued' } }));
+  renderWithMe(<NewInvoicePage accountId="acc" />, meFor('user'));
+  const user = userEvent.setup();
+  await fillBrazil(user);
+  await openMore(user);
+  await user.type(screen.getByLabelText('NBS'), '1.0107.30.00');
+  await user.click(screen.getByRole('button', { name: 'Revisar' }));
+  expect(within(screen.getByRole('table')).getByText('NBS: 101073000')).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Emitir nota' }));
+  await waitFor(() => expect(sent(calls)).toHaveLength(1));
+  const body = JSON.parse(String(sent(calls)[0]?.init?.body)) as Record<string, unknown>;
+  expect(body.overrides).toEqual({ nbsCode: '101073000' });
+});
+
+test('a field the server refuses is named', async () => {
+  stubApi(
+    routes({
+      [`${base}/invoices/new`]: {
+        error: 'bad_request',
+        detail: 'body/overrides/nbsCode must match pattern "^[0-9]{9}$"',
+      },
+    }),
+  );
+  renderWithMe(<NewInvoicePage accountId="acc" />, meFor('user'));
+  const user = userEvent.setup();
+  await fillBrazil(user);
+  await user.click(screen.getByRole('button', { name: 'Revisar' }));
+  await user.click(screen.getByRole('button', { name: 'Emitir nota' }));
+  expect(await screen.findByText(/O campo NBS está num formato inválido\./)).toBeTruthy();
+});
+
 test('a rate under the minimum of the service shows the minimum', async () => {
   stubApi(routes({ [`${base}/invoices/new`]: { error: 'invalid_iss_rate', minimum: '2.00' } }));
   renderWithMe(<NewInvoicePage accountId="acc" />, meFor('user'));
