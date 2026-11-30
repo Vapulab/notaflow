@@ -16,6 +16,20 @@ export interface IssueRequest {
   simplesPercent?: number; // hundredths; replaces the template's pTotTribSN
 }
 
+// The obra group of the DPS (TCInfoObra); propertyRegistration is inscImobFisc.
+export type WorkSite = { propertyRegistration?: string } & (
+  | { kind: 'cno'; code: string } // cObra: CNO or CEI
+  | { kind: 'cib'; code: string } // cCIB
+  | {
+      kind: 'address';
+      zip: string;
+      street: string;
+      number: string;
+      complement?: string;
+      district: string;
+    }
+);
+
 // A new invoice built from the emitter, the service, and the customer, with no stored template.
 export interface NewInvoiceInput {
   competence: string; // YYYY-MM-DD
@@ -44,6 +58,7 @@ export interface NewInvoiceInput {
       temporaryGoods: '0' | '1' | '2' | '3';
       mdic: '0' | '1';
     };
+    workSite?: WorkSite;
   };
   customer: InvoiceParty;
   serviceCents: number;

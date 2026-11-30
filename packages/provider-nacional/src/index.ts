@@ -61,3 +61,4 @@ export {
 export { minimumIssRate, taxRules } from './rules/taxRules';
 export type { CustomerRules, RuleSet } from './rules/taxRules';
 export { ibsCbsDefaults, type IbsCbsDefaults } from './rules/ibsCbsDefaults';
+export { needsWorkSite, WORK_SITE_CODES } from './rules/workSite';
