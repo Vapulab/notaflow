@@ -35,7 +35,7 @@ export { isDuplicateDps, NacionalClient, NacionalHttpError } from './http/Nacion
 export { NacionalIssuer } from './NacionalIssuer';
 export { NacionalProvider } from './NacionalProvider';
 export { applyTemplate } from './template/applyTemplate';
-export { readTemplate, TemplateUnsupportedError } from './template/readTemplate';
+export { readTemplate, readWorkSite, TemplateUnsupportedError } from './template/readTemplate';
 export type { DpsTemplate } from './template/readTemplate';
 export type {
   DfeBatch,

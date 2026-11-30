@@ -147,6 +147,15 @@ function addressOf(end: Element): Address | ForeignAddress {
   };
 }
 
+// The obra group alone, so a stored NFS-e the template reader refuses still gives its work site.
+export function readWorkSite(nfseXml: string): WorkSite | null {
+  const dps = requiredChild(parseXmlRoot(nfseXml, 'NFSe'), 'infNFSe', 'DPS', 'infDPS');
+  const serv = child(dps, 'serv');
+  const obra = serv ? child(serv, 'obra') : undefined;
+  const end = obra ? child(obra, 'end') : undefined;
+  return obra && !(end && child(end, 'endExt')) ? workSiteOf(obra) : null;
+}
+
 function workSiteOf(obra: Element): WorkSite {
   const propertyRegistration = text(obra, 'inscImobFisc');
   const registration = propertyRegistration ? { propertyRegistration } : {};

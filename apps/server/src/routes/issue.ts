@@ -11,6 +11,37 @@ const DATE = '^\\d{4}-\\d{2}-\\d{2}$';
 const MAX_CENTS = 9_999_999_999_999;
 const IDEMPOTENCY_KEY = /^[A-Za-z0-9-]{8,100}$/;
 
+const text = (maxLength: number) => ({ type: 'string', minLength: 1, maxLength }) as const;
+// TCInfoObra: inscImobFisc, then cObra, cCIB, or a domestic end.
+const WORK_SITE_SCHEMA = {
+  oneOf: [
+    {
+      type: 'object',
+      required: ['kind', 'code'],
+      additionalProperties: false,
+      properties: {
+        kind: { enum: ['cno', 'cib'] },
+        code: text(30),
+        propertyRegistration: text(30),
+      },
+    },
+    {
+      type: 'object',
+      required: ['kind', 'zip', 'street', 'number', 'district'],
+      additionalProperties: false,
+      properties: {
+        kind: { const: 'address' },
+        zip: { type: 'string', pattern: '^\\d{8}$' },
+        street: text(255),
+        number: text(60),
+        complement: text(156),
+        district: text(60),
+        propertyRegistration: text(30),
+      },
+    },
+  ],
+} as const;
+
 const issueSchema = {
   body: {
     type: 'object',
@@ -47,6 +78,7 @@ const newInvoiceSchema = {
       issRetained: { type: 'boolean' },
       inssRetainedCents: { type: 'integer', minimum: 1, maximum: MAX_CENTS },
       description: { type: 'string', minLength: 1, maxLength: 2000 },
+      workSite: WORK_SITE_SCHEMA,
       overrides: {
         type: 'object',
         additionalProperties: false,

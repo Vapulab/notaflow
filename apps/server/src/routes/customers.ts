@@ -1,5 +1,10 @@
 import type { AccountContext, PartyAddress } from '@notaflow/core';
-import { decimalToCents, issRetained, readReportFields } from '@notaflow/provider-nacional';
+import {
+  decimalToCents,
+  issRetained,
+  readReportFields,
+  readWorkSite,
+} from '@notaflow/provider-nacional';
 import type { FastifyInstance } from 'fastify';
 import { accountContext, identityOf } from '../auth/guards';
 import { country, municipality, searchCountries, searchMunicipalities } from '../data/places';
@@ -256,6 +261,19 @@ export function customerRoutes(app: FastifyInstance, db: Database): void {
     },
   );
 
+  // The obra group of the last issued invoice to this customer, so Nova nota starts with it.
+  app.get<{ Params: { accountId: string; customerId: string } }>(
+    '/api/accounts/:accountId/customers/:customerId/work-site',
+    async (request) => {
+      const ctx = accountContext(request, request.params.accountId);
+      const customer = customers.get(ctx, request.params.customerId);
+      if (!customer) throw new HttpError(404, 'not_found');
+      if (!customer.document) return null;
+      const xml = invoices.lastIssuedXmlTo(ctx, customer.emitterId, customer.document);
+      return xml ? readableWorkSite(xml) : null;
+    },
+  );
+
   app.put<{ Params: { accountId: string; customerId: string }; Body: CustomerEdit }>(
     '/api/accounts/:accountId/customers/:customerId',
     { schema: editSchema },
@@ -313,6 +331,14 @@ function lastIssRetention(
 function readableFields(xml: string) {
   try {
     return readReportFields(xml);
+  } catch {
+    return null;
+  }
+}
+
+function readableWorkSite(xml: string) {
+  try {
+    return readWorkSite(xml);
   } catch {
     return null;
   }
