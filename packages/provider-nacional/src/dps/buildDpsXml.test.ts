@@ -308,7 +308,6 @@ describe('buildDpsXml for a service exported to a foreign customer', () => {
       );
     });
 
-    // No XSD of v1.01 is published yet; the order follows the Anexo VI v1.04.01 (NT 009 v1.01).
     describe('with the v1.01 switch', () => {
       const group = {
         purpose: '0',
@@ -326,6 +325,7 @@ describe('buildDpsXml for a service exported to a foreign customer', () => {
           '<IBSCBS><indFinal>0</indFinal><cIndOp>100301</cIndOp><valores><trib><CST>000</CST><cClassTrib>000001</cClassTrib><gIBSCBS/></trib></valores></IBSCBS>',
         );
         expect(xml.match(/<indDest>/g)).toHaveLength(1);
+        expect(validateAgainstXsd(xml, 'DPS_v1.01.xsd', 'nt009v101').errors).toEqual([]);
       });
 
       test('writes indDest after prest when there is no customer', () => {
@@ -337,14 +337,19 @@ describe('buildDpsXml for a service exported to a foreign customer', () => {
           nt009V101: true,
         });
         expect(xml).toMatch(/<\/prest><indDest>0<\/indDest><serv>/);
+        expect(validateAgainstXsd(xml, 'DPS_v1.01.xsd', 'nt009v101').errors).toEqual([]);
       });
 
-      test('keeps the rest of the NT 009 release 1 output', () => {
+      test('leaves out vServMoeda of an export and keeps the rest of release 1', () => {
         const input = { ...exportInput, ...restrictedNow };
         const release1 = buildDpsXml(input).xml;
         const v101 = buildDpsXml({ ...input, nt009V101: true }).xml;
-        const moved = (xml: string) => xml.replaceAll('<indDest>0</indDest>', '');
-        expect(moved(v101)).toBe(moved(release1));
+        expect(v101).not.toContain('vServMoeda');
+        expect(v101).toContain('<tpMoeda>220</tpMoeda><mecAFComexP>');
+        const changed = (xml: string) =>
+          xml.replaceAll('<indDest>0</indDest>', '').replace(/<vServMoeda>[^<]*<\/vServMoeda>/, '');
+        expect(changed(v101)).toBe(changed(release1));
+        expect(validateAgainstXsd(v101, 'DPS_v1.01.xsd', 'nt009v101').errors).toEqual([]);
       });
 
       test('changes nothing before the NT 009 date', () => {

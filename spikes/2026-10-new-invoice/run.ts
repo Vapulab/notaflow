@@ -101,6 +101,22 @@ const variants: Record<string, () => DpsInput> = {
       simplesTotalPercent,
     },
   }),
+  // Release 2 checks a customer's document and address against the registries, so this one is real and has no address.
+  'nt009-defaults-real-cnpj': () => ({
+    ...base(1000),
+    customer: {
+      document: { type: 'CNPJ', value: env('NOTAFLOW_CUSTOMER_CNPJ') },
+      name: env('NOTAFLOW_CUSTOMER_NAME'),
+    },
+    service: service('Teste NotaFlow: NT 009 v1.01, tomador CNPJ'),
+    ibsCbs: defaultsGroup('0'),
+    tax: {
+      issqnTaxation: '1',
+      issRetention: '1',
+      pisCofins: { cst: '00', retention: '0' },
+      simplesTotalPercent,
+    },
+  }),
   'nt009-defaults-cpf': () => ({
     ...base(1000),
     customer: {

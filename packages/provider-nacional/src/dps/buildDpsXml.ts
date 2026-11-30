@@ -111,19 +111,20 @@ function service({ service: s }: DpsInput, layout: DpsLayout): string {
     tag('cNBS', s.nbsCode) +
     (layout !== 'nt004' ? description : '') +
     '</cServ>' +
-    (s.foreignTrade ? foreignTrade(s.foreignTrade) : '') +
+    (s.foreignTrade ? foreignTrade(s.foreignTrade, layout) : '') +
     (s.workSite ? workSite(s.workSite) : '') +
     '</serv>'
   );
 }
 
-function foreignTrade(f: ForeignTrade): string {
+function foreignTrade(f: ForeignTrade, layout: DpsLayout): string {
   return (
     '<comExt>' +
     tag('mdPrestacao', f.mode) +
     tag('vincPrest', f.providerLink) +
     tag('tpMoeda', f.currency) +
-    tag('vServMoeda', centsToDecimal(f.amountInCurrencyCents)) +
+    // NT 009 v1.01 drops vServMoeda; nFatura and vFatura are for service imports only.
+    (layout === 'nt009v101' ? '' : tag('vServMoeda', centsToDecimal(f.amountInCurrencyCents))) +
     tag('mecAFComexP', f.providerSupport) +
     tag('mecAFComexT', f.customerSupport) +
     tag('movTempBens', f.temporaryGoods) +

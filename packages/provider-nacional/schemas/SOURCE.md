@@ -16,12 +16,15 @@ The produção restrita schemas of NT 009 release 1 (still version 1.01, new lay
 - Comunicado: https://www.gov.br/nfse/pt-br/noticias/cgnfs-e-informa-disponibilizadas-no-ambiente-de-testes-o-release-1-das-evolucoes-da-nota-tecnica-009
 - Files are copied unchanged. When NT 009 is in production for good, these become the only set.
 
-## nt009v101 (no schemas yet)
+## nt009v101/
 
-NT 009 v1.01 (release 2) has no published XSD (checked 2026-11-24). `buildDpsXml` follows sheet "LEIAUTE DPS_NFS-e - RT" of the Anexo VI v1.04.01: `indDest` (required) and `dest` sit in `infDPS` after `toma`, not in IBSCBS. When the zip appears, copy it to `nt009v101/`, add it to `test/xsd.ts`, and record it here.
+The produção restrita schemas of NT 009 v1.01 (release 2, still version 1.01): `indDest` (required) and `dest` sit in `infDPS` after `toma`, not in IBSCBS. `src/dps/layout.ts` picks them from the NT 009 date when `NFSE_NT009_V101=true`.
 
-- URL: https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/anexovi-leiautesrn_rtc_ibscbs-v1-04-01-nt009.xlsx
-- Downloaded: 2026-11-24
+- URL: https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/producao-restrita/esquemas-xsd-producao-restrita-20261124.zip
+- SHA-256 of the zip: `1ca83c1a7929f6d5684c9a17700fe3d3a375e4ea12b7ccb832bfc369768902c0`
+- Downloaded: 2026-11-30
+- Layout annex: https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/anexovi-leiautesrn_rtc_ibscbs-v1-04-01-nt009.xlsx
+- Files are copied unchanged.
 
 ## Anexo VIII
 
