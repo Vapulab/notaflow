@@ -1,5 +1,5 @@
 import type { Element } from '@xmldom/xmldom';
-import type { Address, DpsInput, ForeignAddress, ForeignTrade } from '../dps/types';
+import type { Address, DpsInput, ForeignAddress, ForeignTrade, WorkSite } from '../dps/types';
 import { decimalToCents } from '../xml/formatters';
 import {
   child,
@@ -37,6 +37,8 @@ const SUPPORTED = new Set(
   serv/locPrest/cLocPrestacao serv/cServ/cTribNac serv/cServ/cTribMun serv/cServ/xDescServ serv/cServ/cNBS
   serv/comExt/mdPrestacao serv/comExt/vincPrest serv/comExt/tpMoeda serv/comExt/vServMoeda
   serv/comExt/mecAFComexP serv/comExt/mecAFComexT serv/comExt/movTempBens serv/comExt/mdic
+  serv/obra/inscImobFisc serv/obra/cObra serv/obra/cCIB serv/obra/end/CEP serv/obra/end/xLgr
+  serv/obra/end/nro serv/obra/end/xCpl serv/obra/end/xBairro
   valores/vServPrest/vServ
   valores/trib/tribMun/tribISSQN valores/trib/tribMun/cPaisResult valores/trib/tribMun/tpRetISSQN valores/trib/tribMun/pAliq
   valores/trib/tribFed/piscofins/CST valores/trib/tribFed/piscofins/tpRetPisCofins valores/trib/tribFed/vRetCP
@@ -62,6 +64,7 @@ export function readTemplate(nfseXml: string): DpsTemplate {
   const serv = requiredChild(dps, 'serv');
   const toma = child(dps, 'toma');
   const comExt = child(serv, 'comExt');
+  const obra = child(serv, 'obra');
   const ibs = child(dps, 'IBSCBS');
   const municipalTaxCode = text(serv, 'cServ', 'cTribMun');
   const nbsCode = text(serv, 'cServ', 'cNBS');
@@ -76,6 +79,7 @@ export function readTemplate(nfseXml: string): DpsTemplate {
       description: requiredText(serv, 'cServ', 'xDescServ'),
       ...(nbsCode ? { nbsCode } : {}),
       ...(comExt ? { foreignTrade: foreignTradeOf(comExt) } : {}),
+      ...(obra ? { workSite: workSiteOf(obra) } : {}),
     },
     serviceCents: decimalToCents(requiredText(dps, 'valores', 'vServPrest', 'vServ')),
     tax: taxOf(requiredChild(dps, 'valores', 'trib')),
@@ -140,6 +144,25 @@ function addressOf(end: Element): Address | ForeignAddress {
     municipality: requiredText(end, 'endNac', 'cMun'),
     zip: requiredText(end, 'endNac', 'CEP'),
     ...common,
+  };
+}
+
+function workSiteOf(obra: Element): WorkSite {
+  const propertyRegistration = text(obra, 'inscImobFisc');
+  const registration = propertyRegistration ? { propertyRegistration } : {};
+  const code = text(obra, 'cObra');
+  if (code) return { kind: 'cno', code, ...registration };
+  const cib = text(obra, 'cCIB');
+  if (cib) return { kind: 'cib', code: cib, ...registration };
+  const complement = text(obra, 'end', 'xCpl');
+  return {
+    kind: 'address',
+    zip: requiredText(obra, 'end', 'CEP'),
+    street: requiredText(obra, 'end', 'xLgr'),
+    number: requiredText(obra, 'end', 'nro'),
+    ...(complement ? { complement } : {}),
+    district: requiredText(obra, 'end', 'xBairro'),
+    ...registration,
   };
 }
 

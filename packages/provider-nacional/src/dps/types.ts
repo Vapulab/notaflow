@@ -1,6 +1,6 @@
-import type { Environment } from '@notaflow/core';
+import type { Environment, WorkSite } from '@notaflow/core';
 
-export type { Environment };
+export type { Environment, WorkSite };
 
 export interface Address {
   municipality: string; // IBGE, 7 digits
@@ -66,6 +66,7 @@ export interface DpsInput {
     description: string;
     nbsCode?: string; // 9 digits
     foreignTrade?: ForeignTrade;
+    workSite?: WorkSite;
   };
   amounts: { serviceCents: number };
   tax: {

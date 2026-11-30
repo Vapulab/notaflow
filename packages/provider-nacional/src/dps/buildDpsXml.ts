@@ -3,7 +3,7 @@ import { centsToDecimal, formatBrasiliaDateTime } from '../xml/formatters';
 import { buildDpsId } from './buildDpsId';
 import { isDomestic } from './isDomestic';
 import { type DpsLayout, dpsLayout } from './layout';
-import type { Address, DpsInput, ForeignAddress, ForeignTrade } from './types';
+import type { Address, DpsInput, ForeignAddress, ForeignTrade, WorkSite } from './types';
 
 export const NFSE_NAMESPACE = 'http://www.sped.fazenda.gov.br/nfse';
 export const SCHEMA_VERSION = '1.01';
@@ -109,6 +109,7 @@ function service({ service: s }: DpsInput, layout: DpsLayout): string {
     (layout === 'nt009' ? description : '') +
     '</cServ>' +
     (s.foreignTrade ? foreignTrade(s.foreignTrade) : '') +
+    (s.workSite ? workSite(s.workSite) : '') +
     '</serv>'
   );
 }
@@ -126,6 +127,22 @@ function foreignTrade(f: ForeignTrade): string {
     tag('mdic', f.mdic) +
     '</comExt>'
   );
+}
+
+function workSite(w: WorkSite): string {
+  const site =
+    w.kind === 'cno'
+      ? tag('cObra', w.code)
+      : w.kind === 'cib'
+        ? tag('cCIB', w.code)
+        : '<end>' +
+          tag('CEP', w.zip) +
+          tag('xLgr', w.street) +
+          tag('nro', w.number) +
+          tag('xCpl', w.complement) +
+          tag('xBairro', w.district) +
+          '</end>';
+  return '<obra>' + tag('inscImobFisc', w.propertyRegistration) + site + '</obra>';
 }
 
 function amounts({ amounts: a, tax: t }: DpsInput): string {
