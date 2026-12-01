@@ -116,7 +116,8 @@ export class IssueService {
         ? {
             currency: BACEN_CURRENCY[foreignTrade.currency] ?? foreignTrade.currency,
             currencyCode: foreignTrade.currency,
-            amountCents: foreignTrade.amountInCurrencyCents,
+            // NT 009 v1.01 drops vServMoeda from the XML; the row keeps the amount the app sent.
+            amountCents: foreignTrade.amountInCurrencyCents || (state.foreignAmountCents ?? 0),
           }
         : null,
     };

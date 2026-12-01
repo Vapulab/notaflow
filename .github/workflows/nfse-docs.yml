@@ -1,8 +1,8 @@
 name: NFS-e docs watch
 on:
   schedule:
-    # 08:00 Brasília, every day.
-    - cron: '0 11 * * *'
+    # 08:00, 14:00, and 20:00 Brasília, every day.
+    - cron: '0 11,17,23 * * *'
   workflow_dispatch:
 permissions:
   contents: read
