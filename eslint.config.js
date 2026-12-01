@@ -36,6 +36,7 @@ export default tseslint.config(
         process: 'readonly',
         Buffer: 'readonly',
         console: 'readonly',
+        fetch: 'readonly',
       },
     },
   },

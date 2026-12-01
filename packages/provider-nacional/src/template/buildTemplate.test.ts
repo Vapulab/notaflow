@@ -4,7 +4,6 @@ import { readFixture } from '../../test/fixtures';
 import { validateAgainstXsd } from '../../test/xsd';
 import { buildDpsXml } from '../dps/buildDpsXml';
 import { buildTemplate } from './buildTemplate';
-import type { DpsLayout } from '../dps/layout';
 import {
   readTemplate,
   readWorkSite,
@@ -80,9 +79,14 @@ const abroad: NewInvoiceInput = {
 const LAYOUTS = {
   nt004: { environment: 'producao' as const, issuedAt: new Date('2026-11-30T12:00:00Z') },
   nt009: { environment: 'producao_restrita' as const, issuedAt: new Date('2026-10-31T12:00:00Z') },
+  nt009v101: {
+    environment: 'producao_restrita' as const,
+    issuedAt: new Date('2026-11-30T12:00:00Z'),
+    nt009V101: true,
+  },
 };
 
-function dpsXml(template: DpsTemplate, layout: DpsLayout): string {
+function dpsXml(template: DpsTemplate, layout: keyof typeof LAYOUTS): string {
   const { serviceCents, ...rest } = template;
   return buildDpsXml({
     ...rest,
@@ -96,13 +100,13 @@ function dpsXml(template: DpsTemplate, layout: DpsLayout): string {
 }
 
 // The built DPS inside a real NFS-e envelope reads back as the same template.
-function roundTrip(template: DpsTemplate, layout: DpsLayout): DpsTemplate {
+function roundTrip(template: DpsTemplate, layout: keyof typeof LAYOUTS): DpsTemplate {
   const envelope = readFixture('NFSE_EXPORT_FULL.xml');
   return readTemplate(envelope.replace(/<DPS [\s\S]*<\/DPS>/, dpsXml(template, layout)));
 }
 
 function expectValidAndInverse(template: DpsTemplate) {
-  for (const layout of ['nt004', 'nt009'] as const) {
+  for (const layout of ['nt004', 'nt009', 'nt009v101'] as const) {
     expect(validateAgainstXsd(dpsXml(template, layout), 'DPS_v1.01.xsd', layout).errors).toEqual(
       [],
     );
@@ -117,6 +121,18 @@ function expectValidAndInverse(template: DpsTemplate) {
   const withoutOperation =
     ibsCbs?.cst === '410' ? { ...rest, ibsCbs: { ...ibsCbs, operationCode: undefined } } : template;
   expect(roundTrip(template, 'nt009')).toEqual(JSON.parse(JSON.stringify(withoutOperation)));
+  // v1.01 has no vServMoeda, so a copy reads 0 and takes the amount of its new request.
+  const foreignTrade = withoutOperation.service.foreignTrade;
+  const v101 = foreignTrade
+    ? {
+        ...withoutOperation,
+        service: {
+          ...withoutOperation.service,
+          foreignTrade: { ...foreignTrade, amountInCurrencyCents: 0 },
+        },
+      }
+    : withoutOperation;
+  expect(roundTrip(template, 'nt009v101')).toEqual(JSON.parse(JSON.stringify(v101)));
 }
 
 describe('buildTemplate', () => {

@@ -28,7 +28,7 @@ export class TemplateUnsupportedError extends Error {
 
 // Exactly what buildDpsXml writes in either layout, so reading and building are inverse operations.
 const SUPPORTED = new Set(
-  `tpAmb dhEmi verAplic serie nDPS dCompet tpEmit finNFSe cLocEmi
+  `tpAmb dhEmi verAplic serie nDPS dCompet tpEmit finNFSe cLocEmi indDest
   prest/CNPJ prest/IM prest/fone prest/email prest/regTrib/opSimpNac prest/regTrib/regApTribSN prest/regTrib/regEspTrib
   toma/CNPJ toma/CPF toma/NIF toma/IM toma/xNome toma/fone toma/email
   toma/end/endNac/cMun toma/end/endNac/CEP
@@ -83,7 +83,7 @@ export function readTemplate(nfseXml: string): DpsTemplate {
     },
     serviceCents: decimalToCents(requiredText(dps, 'valores', 'vServPrest', 'vServ')),
     tax: taxOf(requiredChild(dps, 'valores', 'trib')),
-    ...(ibs ? { ibsCbs: ibsCbsOf(ibs, text(dps, 'finNFSe')) } : {}),
+    ...(ibs ? { ibsCbs: ibsCbsOf(ibs, text(dps, 'finNFSe'), text(dps, 'indDest')) } : {}),
   };
 }
 
@@ -180,7 +180,8 @@ function foreignTradeOf(comExt: Element): ForeignTrade {
     mode: requiredText(comExt, 'mdPrestacao') as ForeignTrade['mode'],
     providerLink: requiredText(comExt, 'vincPrest') as ForeignTrade['providerLink'],
     currency: requiredText(comExt, 'tpMoeda'),
-    amountInCurrencyCents: decimalToCents(requiredText(comExt, 'vServMoeda')),
+    // NT 009 v1.01 drops vServMoeda; a copy always takes the amount of the new request (applyTemplate).
+    amountInCurrencyCents: decimalToCents(text(comExt, 'vServMoeda') ?? '0'),
     providerSupport: requiredText(comExt, 'mecAFComexP'),
     customerSupport: requiredText(comExt, 'mecAFComexT'),
     temporaryGoods: requiredText(comExt, 'movTempBens') as ForeignTrade['temporaryGoods'],
@@ -215,7 +216,11 @@ function taxOf(trib: Element): Tax {
 }
 
 // NT 009 moves finNFSe to infDPS, and CST and cClassTrib from gIBSCBS up to trib.
-function ibsCbsOf(ibs: Element, dpsPurpose: string | undefined): NonNullable<DpsInput['ibsCbs']> {
+function ibsCbsOf(
+  ibs: Element,
+  dpsPurpose: string | undefined,
+  dpsDestination: string | undefined,
+): NonNullable<DpsInput['ibsCbs']> {
   const finalConsumer = text(ibs, 'indFinal') as '0' | '1' | undefined;
   const purpose = text(ibs, 'finNFSe') ?? dpsPurpose;
   const operationCode = text(ibs, 'cIndOp');
@@ -227,7 +232,8 @@ function ibsCbsOf(ibs: Element, dpsPurpose: string | undefined): NonNullable<Dps
     purpose,
     ...(finalConsumer ? { finalConsumer } : {}),
     ...(operationCode ? { operationCode } : {}),
-    destination: requiredText(ibs, 'indDest'),
+    // NT 009 v1.01 moves indDest from IBSCBS to infDPS.
+    destination: text(ibs, 'indDest') ?? dpsDestination ?? requiredText(ibs, 'indDest'),
     cst: requiredText(classified, 'CST'),
     classCode: requiredText(classified, 'cClassTrib'),
   };

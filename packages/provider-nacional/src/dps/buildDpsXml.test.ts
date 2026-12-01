@@ -307,6 +307,79 @@ describe('buildDpsXml for a service exported to a foreign customer', () => {
         '<IBSCBS><finNFSe>0</finNFSe><indFinal>0</indFinal><cIndOp>100302</cIndOp><indDest>0</indDest><valores><trib><gIBSCBS><CST>410</CST><cClassTrib>410027</cClassTrib></gIBSCBS></trib></valores></IBSCBS>',
       );
     });
+
+    describe('with the v1.01 switch', () => {
+      const group = {
+        purpose: '0',
+        finalConsumer: '0' as const,
+        operationCode: '100301',
+        destination: '0',
+        cst: '000',
+        classCode: '000001',
+      };
+
+      test('writes indDest after toma, before serv, and not in IBSCBS', () => {
+        const { xml } = buildDpsXml({ ...base, ...restrictedNow, ibsCbs: group, nt009V101: true });
+        expect(xml).toMatch(/<\/toma><indDest>0<\/indDest><serv>/);
+        expect(xml).toContain(
+          '<IBSCBS><indFinal>0</indFinal><cIndOp>100301</cIndOp><valores><trib><CST>000</CST><cClassTrib>000001</cClassTrib><gIBSCBS/></trib></valores></IBSCBS>',
+        );
+        expect(xml.match(/<indDest>/g)).toHaveLength(1);
+        expect(validateAgainstXsd(xml, 'DPS_v1.01.xsd', 'nt009v101').errors).toEqual([]);
+      });
+
+      test('writes indDest after prest when there is no customer', () => {
+        const { customer: _customer, ...noCustomer } = base;
+        const { xml } = buildDpsXml({
+          ...noCustomer,
+          ...restrictedNow,
+          ibsCbs: group,
+          nt009V101: true,
+        });
+        expect(xml).toMatch(/<\/prest><indDest>0<\/indDest><serv>/);
+        expect(validateAgainstXsd(xml, 'DPS_v1.01.xsd', 'nt009v101').errors).toEqual([]);
+      });
+
+      test('leaves out vServMoeda of an export and keeps the rest of release 1', () => {
+        const input = { ...exportInput, ...restrictedNow };
+        const release1 = buildDpsXml(input).xml;
+        const v101 = buildDpsXml({ ...input, nt009V101: true }).xml;
+        expect(v101).not.toContain('vServMoeda');
+        expect(v101).toContain('<tpMoeda>220</tpMoeda><mecAFComexP>');
+        const changed = (xml: string) =>
+          xml.replaceAll('<indDest>0</indDest>', '').replace(/<vServMoeda>[^<]*<\/vServMoeda>/, '');
+        expect(changed(v101)).toBe(changed(release1));
+        expect(validateAgainstXsd(v101, 'DPS_v1.01.xsd', 'nt009v101').errors).toEqual([]);
+      });
+
+      test.each([
+        { kind: 'cno' as const, code: '900012345678', propertyRegistration: '123' },
+        { kind: 'cib' as const, code: '12345678' },
+        {
+          kind: 'address' as const,
+          zip: '86010000',
+          street: 'Rua Teste',
+          number: '1',
+          district: 'Centro',
+        },
+      ])('a construction DPS with a $kind obra validates', (site) => {
+        const service = { ...base.service, nationalTaxCode: '070201', workSite: site };
+        const { xml } = buildDpsXml({
+          ...base,
+          ...restrictedNow,
+          service,
+          ibsCbs: group,
+          nt009V101: true,
+        });
+        expect(xml).toContain('<obra>');
+        expect(validateAgainstXsd(xml, 'DPS_v1.01.xsd', 'nt009v101').errors).toEqual([]);
+      });
+
+      test('changes nothing before the NT 009 date', () => {
+        const input = { ...base, ...production, ibsCbs: group };
+        expect(buildDpsXml({ ...input, nt009V101: true }).xml).toBe(buildDpsXml(input).xml);
+      });
+    });
   });
 });
 

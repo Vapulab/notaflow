@@ -38,6 +38,8 @@ export interface Config {
   // The release is the deployed commit (RELEASE, or the tag of IMAGE), so an error points at it.
   sentry: { serverDsn: string | null; webDsn: string | null; release: string | null };
   nacionalUrls?: { sefin: string; adn: string };
+  // NFSE_NT009_V101: the NT 009 v1.01 DPS layout (release 2), off until the Sefin runs it.
+  nt009V101: boolean;
   // Where a bug report goes; each channel is off while its variables are unset.
   bugs: BugChannels;
   // The DANFSe PDF queue; null while REDIS_URL is unset, and the download then draws on demand.
@@ -158,6 +160,11 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     problems.push('LIFECYCLE_START_AT must be a date as YYYY-MM-DD');
   }
 
+  const nt009V101 = env.NFSE_NT009_V101 ?? 'false';
+  if (nt009V101 !== 'true' && nt009V101 !== 'false') {
+    problems.push('NFSE_NT009_V101 must be true or false');
+  }
+
   const trustCloudflareIp = env.TRUST_CLOUDFLARE_IP ?? 'false';
   if (trustCloudflareIp !== 'true' && trustCloudflareIp !== 'false') {
     problems.push('TRUST_CLOUDFLARE_IP must be true or false');
@@ -264,6 +271,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
         : { siteKey: turnstile[0], secretKey: turnstile[1] },
     signup: { open: signupOpen === 'true', limitPerIpPerDay },
     trustCloudflareIp: trustCloudflareIp === 'true',
+    nt009V101: nt009V101 === 'true',
     trustedProxyHost,
     metricsPort: metricsPort === 0 ? null : metricsPort,
     metricsAllowHost,
