@@ -1,4 +1,4 @@
-// Daily check of the Sefin document pages: exits 1 and posts to Discord when a file link appears or disappears.
+// Check of the Sefin document pages and news: exits 1 and posts to Discord when a file or news link appears or disappears.
 import { readFile, writeFile } from 'node:fs/promises';
 import { URL } from 'node:url';
 
@@ -7,19 +7,25 @@ const PAGES = [
   'https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual',
   'https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc',
 ];
+// A schedule change comes as news with no file (the 2026-12-01 to 2026-12-07 move did).
+const NEWS = 'https://www.gov.br/nfse/pt-br/noticias';
 const BASELINE = new URL('./baseline.txt', import.meta.url);
 const FILE_LINK = /href="([^"]+\.(?:zip|xlsx|xls|pdf))"/gi;
+const NEWS_LINK = /href="(https:\/\/www\.gov\.br\/nfse\/pt-br\/noticias\/[^"#?]+)"/gi;
 
-async function links(page) {
+async function links(page, pattern) {
   const response = await fetch(page, { headers: { 'user-agent': 'nfse-docs-watch' } });
   if (!response.ok) throw new Error(`${page} answered ${response.status}`);
   const html = await response.text();
-  return [...html.matchAll(FILE_LINK)].map((m) => new URL(m[1], page).href);
+  return [...html.matchAll(pattern)].map((m) => new URL(m[1], page).href);
 }
 
 async function main() {
-  const current = [...new Set((await Promise.all(PAGES.map(links))).flat())].sort();
-  if (current.length === 0) throw new Error('No file link found; the page layout may have changed');
+  const files = (await Promise.all(PAGES.map((page) => links(page, FILE_LINK)))).flat();
+  const news = await links(NEWS, NEWS_LINK);
+  if (files.length === 0) throw new Error('No file link found; the page layout may have changed');
+  if (news.length === 0) throw new Error('No news link found; the page layout may have changed');
+  const current = [...new Set([...files, ...news])].sort();
 
   if (process.argv.includes('--write')) {
     await writeFile(BASELINE, `${current.join('\n')}\n`);
@@ -36,7 +42,7 @@ async function main() {
   }
 
   const report = [
-    'NFS-e docs changed on gov.br (NT 009 release 2?). Check the schemas, then run `pnpm nfse:docs --write`.',
+    'NFS-e docs or news changed on gov.br. Read the news and check the schemas and NT 009 dates, then run `pnpm nfse:docs --write`.',
     ...added.map((l) => `+ ${l}`),
     ...removed.map((l) => `- ${l}`),
   ].join('\n');

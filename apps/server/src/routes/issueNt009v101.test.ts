@@ -55,6 +55,24 @@ describe('with NFSE_NT009_V101=true', () => {
     expect(nfse).not.toContain('vServMoeda');
   });
 
+  test('the copy draft of a v1.01 export keeps its foreign amount', async () => {
+    await start();
+    const s = await withNewInvoiceSetup(t);
+    const issued = await s.call('POST', '/invoices/new', {
+      emitterId: s.emitterId,
+      customerId: s.abroadId,
+      serviceId: s.serviceId,
+      competence: COMPETENCE,
+      serviceCents: 617000,
+      foreignCurrency: '220',
+      foreignAmountCents: 123400,
+    });
+    const draft = await s.call('GET', `/invoices/${issued.json<{ id: string }>().id}/draft`);
+    expect(draft.json()).toMatchObject({
+      foreign: { currency: 'USD', currencyCode: '220', amountCents: 123400 },
+    });
+  });
+
   test('a new construction invoice carries the obra group and validates', async () => {
     await start();
     const s = await withNewInvoiceSetup(t);
