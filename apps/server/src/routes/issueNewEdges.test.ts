@@ -73,11 +73,11 @@ test('an emitter that is not a Simples optant cannot issue without a template', 
   expect(invoiceCount(s)).toBe(0);
 });
 
-test('a Brazil invoice leaves out the IBSCBS group of an export service', async () => {
+test('a Brazil invoice issued under NT 009 carries the IBSCBS group of its service', async () => {
   const s = await withNewInvoiceSetup(t);
   const response = await s.call('POST', '/invoices/new', brazilInvoice(s));
   const xml = xmlOf(t, s.a, response.json<{ id: string }>().id);
-  expect(xml).not.toContain('<IBSCBS>');
+  expect(xml).toContain('<CST>410</CST><cClassTrib>410027</cClassTrib>');
 });
 
 test('an archived service, or a service and customer of another emitter, are not found', async () => {

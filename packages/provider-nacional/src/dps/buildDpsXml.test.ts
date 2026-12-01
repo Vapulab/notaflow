@@ -352,6 +352,29 @@ describe('buildDpsXml for a service exported to a foreign customer', () => {
         expect(validateAgainstXsd(v101, 'DPS_v1.01.xsd', 'nt009v101').errors).toEqual([]);
       });
 
+      test.each([
+        { kind: 'cno' as const, code: '900012345678', propertyRegistration: '123' },
+        { kind: 'cib' as const, code: '12345678' },
+        {
+          kind: 'address' as const,
+          zip: '86010000',
+          street: 'Rua Teste',
+          number: '1',
+          district: 'Centro',
+        },
+      ])('a construction DPS with a $kind obra validates', (site) => {
+        const service = { ...base.service, nationalTaxCode: '070201', workSite: site };
+        const { xml } = buildDpsXml({
+          ...base,
+          ...restrictedNow,
+          service,
+          ibsCbs: group,
+          nt009V101: true,
+        });
+        expect(xml).toContain('<obra>');
+        expect(validateAgainstXsd(xml, 'DPS_v1.01.xsd', 'nt009v101').errors).toEqual([]);
+      });
+
       test('changes nothing before the NT 009 date', () => {
         const input = { ...base, ...production, ibsCbs: group };
         expect(buildDpsXml({ ...input, nt009V101: true }).xml).toBe(buildDpsXml(input).xml);
