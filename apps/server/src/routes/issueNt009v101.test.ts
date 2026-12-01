@@ -4,7 +4,8 @@ import { withTemplate } from '../../test/issueSetup';
 import { COMPETENCE, withNewInvoiceSetup, xmlOf } from '../../test/newInvoiceSetup';
 import { createTestApp, type TestApp } from '../../test/testApp';
 
-// The whole path from NFSE_NT009_V101 to the stored DPS, on the switch-day clock of the test run.
+// The whole path from NFSE_NT009_V101 to the stored DPS; NFSE_NT009_FROM fixes the switch, not the clock.
+const PAST = '2026-10-01T00:00:00-03:00';
 let t: TestApp;
 afterEach(() => t.close());
 
@@ -19,7 +20,7 @@ function expectRelease2(nfse: string) {
 
 describe('with NFSE_NT009_V101=true', () => {
   const start = async () => {
-    t = await createTestApp({ env: { NFSE_NT009_V101: 'true' } });
+    t = await createTestApp({ env: { NFSE_NT009_V101: 'true', NFSE_NT009_FROM: PAST } });
   };
 
   test('a new Brazil invoice is issued in the v1.01 layout', async () => {
@@ -103,7 +104,7 @@ describe('with NFSE_NT009_V101=true', () => {
 });
 
 test('without the flag the server keeps the release 1 layout', async () => {
-  t = await createTestApp();
+  t = await createTestApp({ env: { NFSE_NT009_FROM: PAST } });
   const s = await withNewInvoiceSetup(t);
   const response = await s.call('POST', '/invoices/new', {
     emitterId: s.emitterId,
@@ -115,4 +116,22 @@ test('without the flag the server keeps the release 1 layout', async () => {
   const dps = dpsOf(xmlOf(t, s.a, response.json<{ id: string }>().id));
   expect(dps).toMatch(/<IBSCBS><indFinal>0<\/indFinal><indDest>0<\/indDest>/);
   expect(validateAgainstXsd(dps, 'DPS_v1.01.xsd', 'nt009').errors).toEqual([]);
+});
+
+test('before the NT 009 date the server sends NT 004, flag or not', async () => {
+  t = await createTestApp({
+    env: { NFSE_NT009_V101: 'true', NFSE_NT009_FROM: '2099-01-01T00:00:00-03:00' },
+  });
+  const s = await withNewInvoiceSetup(t);
+  const response = await s.call('POST', '/invoices/new', {
+    emitterId: s.emitterId,
+    customerId: s.brazilId,
+    serviceId: s.serviceId,
+    competence: COMPETENCE,
+    serviceCents: 123400,
+  });
+  const dps = dpsOf(xmlOf(t, s.a, response.json<{ id: string }>().id));
+  expect(dps).not.toContain('IBSCBS');
+  expect(dps).not.toContain('indDest');
+  expect(validateAgainstXsd(dps, 'DPS_v1.01.xsd', 'nt004').errors).toEqual([]);
 });
