@@ -37,6 +37,7 @@ export function nacionalIssuerFactory(
   urls?: { sefin: string; adn: string },
   timeoutMs?: number,
   nt009V101 = false,
+  nt009From?: Date,
 ): IssuerFactory {
   return ({ environment, certificate }) =>
     new NacionalIssuer({
@@ -50,5 +51,6 @@ export function nacionalIssuerFactory(
       environment,
       appVersion: 'notaflow-1b',
       nt009V101,
+      ...(nt009From ? { nt009From } : {}),
     });
 }

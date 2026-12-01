@@ -174,6 +174,18 @@ test('NFSE_NT009_V101 is true or false, off by default', () => {
   );
 });
 
+test('NFSE_NT009_FROM is a date and time with offset, unset by default', () => {
+  expect(loadConfig(base).nt009From).toBeNull();
+  expect(
+    loadConfig({ ...base, NFSE_NT009_FROM: '2026-12-14T00:00:00-03:00' }).nt009From?.toISOString(),
+  ).toBe('2026-12-14T03:00:00.000Z');
+  for (const bad of ['2026-12-14', 'amanhã', '2026-12-14T00:00:00']) {
+    expect(problemsOf({ ...base, NFSE_NT009_FROM: bad })).toContain(
+      'NFSE_NT009_FROM must be a date and time with offset, as 2026-12-07T00:00:00-03:00',
+    );
+  }
+});
+
 test('MAIL_FROM can be replaced', () => {
   expect(loadConfig({ ...base, MAIL_FROM: 'Teste <t@example.com>' }).mail.from).toBe(
     'Teste <t@example.com>',

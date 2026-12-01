@@ -40,6 +40,8 @@ export interface DpsInput {
   appVersion: string;
   // Builds the NT 009 v1.01 layout from the NT 009 date; see dpsLayout.
   nt009V101?: boolean;
+  // Replaces the default production date of NT 009; see dpsLayout.
+  nt009From?: Date;
   series: string;
   number: number;
   competence: string; // YYYY-MM-DD

@@ -13,8 +13,8 @@ import { buildDpsXml } from './buildDpsXml';
 import { dpsLayout } from './layout';
 import type { DpsInput } from './types';
 
-// The release 2 suite: what production sends from 2026-12-01 with NFSE_NT009_V101=true.
-const switchDay = new Date('2026-12-01T15:00:00Z');
+// The release 2 suite: what production sends from the NT 009 date (2026-12-07) with NFSE_NT009_V101=true.
+const switchDay = new Date('2026-12-07T15:00:00Z');
 
 const group: NonNullable<DpsInput['ibsCbs']> = {
   purpose: '0',
@@ -32,7 +32,7 @@ const domestic: DpsInput = {
   nt009V101: true,
   series: '900',
   number: 1,
-  competence: '2026-12-01',
+  competence: '2026-12-07',
   emitterMunicipality: '4113700',
   provider: {
     cnpj: '12345678000195',
@@ -118,7 +118,7 @@ test('production on the switch day with the flag picks the v1.01 layout', () => 
   expect(dpsLayout('producao', switchDay, false)).toBe('nt009');
 });
 
-test('the release 1 DPS that production refused on 2026-12-01 fails the release 2 XSD', () => {
+test('a release 1 DPS fails the release 2 XSD on indDest', () => {
   const { xml } = buildDpsXml({ ...domestic, nt009V101: false });
   const { valid, errors } = validateAgainstXsd(xml, 'DPS_v1.01.xsd', 'nt009v101');
   expect(valid).toBe(false);
@@ -232,7 +232,7 @@ describe('a copy of an invoice issued before the switch', () => {
     series: '900',
     number: 77,
     issuedAt: switchDay,
-    competence: '2026-12-01',
+    competence: '2026-12-07',
     serviceCents: 123400,
     foreignAmountCents: 20000,
   };

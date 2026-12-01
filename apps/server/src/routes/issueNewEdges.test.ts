@@ -74,10 +74,20 @@ test('an emitter that is not a Simples optant cannot issue without a template', 
 });
 
 test('a Brazil invoice issued under NT 009 carries the IBSCBS group of its service', async () => {
+  t.close();
+  t = await createTestApp({ env: { NFSE_NT009_FROM: '2026-10-01T00:00:00-03:00' } });
   const s = await withNewInvoiceSetup(t);
   const response = await s.call('POST', '/invoices/new', brazilInvoice(s));
   const xml = xmlOf(t, s.a, response.json<{ id: string }>().id);
   expect(xml).toContain('<CST>410</CST><cClassTrib>410027</cClassTrib>');
+});
+
+test('a Brazil invoice issued under NT 004 leaves out the IBSCBS group', async () => {
+  t.close();
+  t = await createTestApp({ env: { NFSE_NT009_FROM: '2099-01-01T00:00:00-03:00' } });
+  const s = await withNewInvoiceSetup(t);
+  const response = await s.call('POST', '/invoices/new', brazilInvoice(s));
+  expect(xmlOf(t, s.a, response.json<{ id: string }>().id)).not.toContain('<IBSCBS>');
 });
 
 test('an archived service, or a service and customer of another emitter, are not found', async () => {

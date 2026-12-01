@@ -17,7 +17,7 @@ export function buildDpsXml(input: DpsInput): { id: string; xml: string } {
     series: input.series,
     number: input.number,
   });
-  const layout = dpsLayout(input.environment, input.issuedAt, input.nt009V101);
+  const layout = dpsLayout(input.environment, input.issuedAt, input.nt009V101, input.nt009From);
   const nt009 = layout !== 'nt004';
 
   const xml =

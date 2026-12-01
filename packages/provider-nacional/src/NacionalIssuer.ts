@@ -31,6 +31,7 @@ export class NacionalIssuer implements InvoiceIssuer {
       environment: Environment;
       appVersion: string;
       nt009V101?: boolean;
+      nt009From?: Date;
     },
   ) {}
 
@@ -57,7 +58,11 @@ export class NacionalIssuer implements InvoiceIssuer {
         environment: this.deps.environment,
         appVersion: this.deps.appVersion,
       });
-      const dps = buildDpsXml(this.deps.nt009V101 ? { ...input, nt009V101: true } : input);
+      const dps = buildDpsXml({
+        ...input,
+        ...(this.deps.nt009V101 ? { nt009V101: true } : {}),
+        ...(this.deps.nt009From ? { nt009From: this.deps.nt009From } : {}),
+      });
       id = dps.id;
       signed = await this.signer.sign({
         xml: dps.xml,
