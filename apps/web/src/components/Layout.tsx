@@ -3,6 +3,7 @@ import { ApiError } from '../api';
 import { formatCents, formatDate } from '../format';
 import { routeHref, useRoute } from '../router';
 import { BugReportDialog } from './BugReportDialog';
+import { NotificationPopup } from './NotificationPopup';
 import { PasswordNotice } from './PasswordNotice';
 import { PolicyNotice } from './PolicyNotice';
 import { roleIn, useMe } from './MeContext';
@@ -253,6 +254,8 @@ export function Layout(props: { title: string; accountId?: string; children: Rea
           onClose={() => setReporting(false)}
         />
       )}
+      {/* The notifications page reads them all; a popup over it would only flash. */}
+      {route.name !== 'notifications' && <NotificationPopup />}
       <main className="mx-auto max-w-5xl px-4 py-8">
         <div className="mb-6 flex flex-col gap-3 empty:hidden">
           <PasswordNotice />
