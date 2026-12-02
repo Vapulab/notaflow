@@ -17,6 +17,7 @@ export const BUSINESS_TABLES = [
   'invoice_links',
   'mail_suppressions',
   'invoice_reports',
+  'notifications',
 ] as const;
 
 // Append-only, or credentials that Better Auth deletes on expiry, sign-out, unlink, or removal.
@@ -25,6 +26,8 @@ export const OTHER_TABLES = [
   'legal_acceptances',
   'lifecycle_emails',
   'policy_notice_views',
+  'notification_accounts',
+  'notification_reads',
   'mail_outbox',
   'bug_report_deliveries',
   'auth_sessions',
