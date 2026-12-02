@@ -122,6 +122,12 @@ function migratedFromPre3a(): BetterSqlite3.Database {
        VALUES ('r1', 'a1', 'e1', 'month', '2026-10-01', '2026-10-31', ${T0})`,
     )
     .run();
+  client
+    .prepare(
+      `INSERT INTO notifications (id, title, body, audience, updated_at)
+       VALUES ('n1', 'Aviso', 'Texto', 'all', ${T0})`,
+    )
+    .run();
   return client;
 }
 

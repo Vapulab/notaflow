@@ -20,11 +20,14 @@ export { Combobox, type ComboboxOption } from './Combobox';
 export { Logo, LogoMark } from './Logo';
 export { IconButton } from './IconButton';
 export {
+  BellIcon,
   CheckIcon,
   CopyIcon,
   DownloadIcon,
+  LogoutIcon,
   ShareAndroidIcon,
   ShareIcon,
   ShareIosIcon,
+  UserIcon,
 } from './icons';
 export { isApplePlatform } from './platform';

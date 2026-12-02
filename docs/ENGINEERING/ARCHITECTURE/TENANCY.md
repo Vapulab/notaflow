@@ -12,7 +12,9 @@ An account is the paying customer. A user is a person, identified by email. A me
 
 ## Repositories
 
-Every account query goes through a repository method that takes an `AccountContext` and filters by its `accountId`. Three places read without one, each marked in the code: the identity lookup during authentication, the platform admin repository (it takes an `AdminContext`), and the seed command.
+Every account query goes through a repository method that takes an `AccountContext` and filters by its `accountId`. Four places read without one, each marked in the code: the identity lookup during authentication, the platform admin repository (it takes an `AdminContext`), the seed command, and the notification reads of `NotificationRepository`.
+
+A notification belongs to a person, not to one account: a notification to all users has no account, and a user with two accounts gets one list. So `listFor`, `unreadCount`, `unreadPopups`, and `markRead` take the user id of the signed-in identity, and their SQL keeps only the notifications of the accounts where that user has an active membership in an account that is not deleted. A user of account A never sees a notification of account B.
 
 ## Route sweep
 

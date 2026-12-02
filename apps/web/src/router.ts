@@ -6,6 +6,7 @@ export type Route =
   | { name: 'reset' }
   | { name: 'home' }
   | { name: 'profile' }
+  | { name: 'notifications' }
   | { name: 'onboarding'; accountId?: string }
   | { name: 'admin' }
   | { name: 'adminBug'; reportId: string }
@@ -27,7 +28,7 @@ const PUBLIC: Record<string, Route> = {
   admin: { name: 'admin' },
 };
 // Names under /app that are pages, never an account id.
-const RESERVED = new Set(['conta', 'comecar']);
+const RESERVED = new Set(['conta', 'comecar', 'notificacoes']);
 
 // A part that does not decode (a typo such as %E0) makes the whole path unknown, not a crash.
 function decodeParts(path: string): string[] | null {
@@ -48,6 +49,7 @@ export function parseRoute(location: { pathname: string; search: string }): Rout
   }
   if (first !== 'app' || !accountId) return { name: 'home' };
   if (accountId === 'conta' && parts.length === 2) return { name: 'profile' };
+  if (accountId === 'notificacoes' && parts.length === 2) return { name: 'notifications' };
   if (accountId === 'comecar' && parts.length === 2) return { name: 'onboarding' };
   if (accountId === 'comecar' && section && parts.length === 3) {
     return { name: 'onboarding', accountId: section };
@@ -96,6 +98,8 @@ export function routeHref(route: Route): string {
       return '/app';
     case 'profile':
       return '/app/conta';
+    case 'notifications':
+      return '/app/notificacoes';
     case 'onboarding':
       return route.accountId ? `/app/comecar/${e(route.accountId)}` : '/app/comecar';
     case 'admin':

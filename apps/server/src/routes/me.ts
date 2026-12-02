@@ -7,6 +7,7 @@ import { LifecycleRepository } from '../repos/LifecycleRepository';
 import { AuditLog } from '../repos/AuditLog';
 import { IdentityRepository } from '../repos/IdentityRepository';
 import { LegalAcceptanceRepository } from '../repos/LegalAcceptanceRepository';
+import { NotificationRepository } from '../repos/NotificationRepository';
 import { PolicyNoticeRepository } from '../repos/PolicyNoticeRepository';
 
 export function meRoutes(
@@ -18,6 +19,7 @@ export function meRoutes(
   const legal = new LegalAcceptanceRepository(db);
   const audit = new AuditLog(db);
   const notices = new PolicyNoticeRepository(db);
+  const notifications = new NotificationRepository(db);
   const lifecycle = new LifecycleRepository(db, LIFECYCLE_LEGAL_VERSION);
   app.get('/api/me', async (request) => {
     const identity = identityOf(request);
@@ -41,6 +43,9 @@ export function meRoutes(
           : null,
       passwordRemoved: identity.passwordRemovedAt !== null,
       lifecycleEmails: !lifecycle.isOptedOut(identity.userId),
+      // The header and the popup need no second request.
+      unreadNotifications: notifications.unreadCount(identity.userId),
+      popupNotifications: notifications.unreadPopups(identity.userId),
       accounts: identity.memberships.map((m) => ({
         id: m.accountId,
         name: m.accountName,

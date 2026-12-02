@@ -66,6 +66,8 @@ export interface Me {
   policyNotice?: { id: string; date: string; text: string; href: string } | null;
   passwordRemoved?: boolean;
   lifecycleEmails?: boolean;
+  unreadNotifications?: number;
+  popupNotifications?: NotificationView[];
   accounts: {
     id: string;
     name: string;
@@ -74,6 +76,17 @@ export interface Me {
     onboardingStep: OnboardingStep;
     needsFiscalConfig?: boolean;
   }[];
+}
+
+// A notice from NotaFlow; the body is plain text with line breaks.
+export interface NotificationView {
+  id: string;
+  title: string;
+  body: string;
+  link: { url: string; label: string | null } | null;
+  popup: boolean;
+  createdAt: string;
+  read: boolean;
 }
 
 export type OnboardingStep = 'company' | 'card' | 'certificate' | 'fiscal' | 'sync' | 'done';

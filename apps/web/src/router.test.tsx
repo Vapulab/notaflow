@@ -19,6 +19,7 @@ const ROUTES: [string, Route][] = [
   ['/recuperar-senha', { name: 'reset' }],
   ['/app', { name: 'home' }],
   ['/app/conta', { name: 'profile' }],
+  ['/app/notificacoes', { name: 'notifications' }],
   ['/app/comecar', { name: 'onboarding' }],
   ['/app/comecar/acc', { name: 'onboarding', accountId: 'acc' }],
   ['/admin', { name: 'admin' }],
@@ -56,6 +57,7 @@ test.each(['/', '/nada', '/app/acc', '/app/acc/desconhecido', '/app/comecar/acc/
 test('reserved names under /app are never an account', () => {
   expect(at('/app/conta')).toEqual({ name: 'profile' });
   expect(at('/app/conta/notas')).toEqual({ name: 'home' });
+  expect(at('/app/notificacoes/notas')).toEqual({ name: 'home' });
 });
 
 test.each([
