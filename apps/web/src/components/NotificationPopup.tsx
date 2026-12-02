@@ -36,7 +36,14 @@ export function NotificationPopup() {
   const single = pending.length === 1;
   return (
     <Modal open title={single ? only.title : 'Avisos'} onClose={dismiss}>
-      <div data-popup-list className="flex max-h-[60vh] flex-col gap-6 overflow-y-auto">
+      {/* A link click leaves the page without a "close" event, so it counts as read here. */}
+      <div
+        data-popup-list
+        onClickCapture={(event) => {
+          if ((event.target as Element).closest('a')) dismiss();
+        }}
+        className="flex max-h-[60vh] flex-col gap-6 overflow-y-auto"
+      >
         {pending.map((n) => (
           <NotificationBody key={n.id} notification={n} hideTitle={single} />
         ))}

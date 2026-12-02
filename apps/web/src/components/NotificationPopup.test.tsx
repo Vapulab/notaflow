@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 import type { Me, NotificationView } from '../api';
+import { useRoute } from '../router';
 import { installDialogPolyfill } from '../test/dialog';
 import { meFor, PatchableMe, renderWithMe } from '../test/renderWithMe';
 import { stubApi } from '../test/stubApi';
@@ -123,4 +124,24 @@ test('the notifications page shows no popup, since it reads them all', async () 
   window.history.replaceState(null, '', '/app');
   renderWithMe(<Layout title="Painel">x</Layout>, meWith([note('page-a')]));
   expect(screen.getByRole('dialog', { name: 'Título page-a' })).toBeTruthy();
+});
+
+// A new page mounts a new Layout, so the popup remounts as it does in the app.
+function Screens() {
+  const route = useRoute();
+  return <NotificationPopup key={route.name} />;
+}
+
+test('a click on an app link in the popup reads it, and the next page does not open it again', async () => {
+  window.history.replaceState(null, '', '/app');
+  const calls = stubApi({ '/api/me/notifications/read': { unreadNotifications: 0 } });
+  render(
+    <PatchableMe me={meWith([note('link-a', { link: { url: '/app/conta', label: 'Ver conta' } })])}>
+      <Screens />
+    </PatchableMe>,
+  );
+  await userEvent.setup().click(screen.getByRole('link', { name: 'Ver conta' }));
+  expect(window.location.pathname).toBe('/app/conta');
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(calls.filter((c) => c.url === '/api/me/notifications/read')).toHaveLength(1);
 });

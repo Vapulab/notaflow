@@ -108,3 +108,10 @@ test('an external link opens in a new tab; an app path stays in the app', async 
   expect(internal.getAttribute('href')).toBe('/app/conta');
   expect(internal.getAttribute('target')).toBeNull();
 });
+
+test('a site page outside the app, such as the guide, opens in a new tab', async () => {
+  renderPage([note('n1', { link: { url: '/guia/simples-nacional', label: 'Ver o guia' } })]);
+  const guide = await screen.findByRole('link', { name: 'Ver o guia' });
+  expect(guide.getAttribute('target')).toBe('_blank');
+  expect(guide.getAttribute('rel')).toBe('noopener');
+});

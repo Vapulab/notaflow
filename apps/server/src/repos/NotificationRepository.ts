@@ -9,8 +9,7 @@ import {
   validateNotificationInput,
 } from '../notifications/notificationInput';
 
-// Reads take the person, not an account context: an "all" notification has no account,
-// and the account filter is the membership check inside visibleTo (see TENANCY.md).
+// Reads take the user id, not an account context; visibleTo filters by membership (see TENANCY.md).
 export class NotificationRepository {
   constructor(private readonly db: Database) {}
 

@@ -9,7 +9,8 @@ export function NotificationBody(props: {
   hideTitle?: boolean;
 }) {
   const { title, body, link, createdAt } = props.notification;
-  const external = link?.url.startsWith('https://') ?? false;
+  // Only the app roots stay in the app; a site page such as /guia is outside the router.
+  const inApp = link ? /^\/(app|admin)(\/|\?|#|$)/.test(link.url) : false;
   return (
     <article className="flex min-w-0 flex-col gap-2">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -25,7 +26,7 @@ export function NotificationBody(props: {
       </div>
       <p className="whitespace-pre-line break-words text-sm text-fg">{body}</p>
       {link && (
-        <Link href={link.url} {...(external ? { target: '_blank', rel: 'noopener' } : {})}>
+        <Link href={link.url} {...(inApp ? {} : { target: '_blank', rel: 'noopener' })}>
           {link.label ?? 'Saiba mais'}
         </Link>
       )}
