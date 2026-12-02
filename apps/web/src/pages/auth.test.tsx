@@ -278,7 +278,8 @@ test('Sair ends the Better Auth session and goes to the login', async () => {
   vi.mocked(authApi.signOut).mockResolvedValue(undefined);
   const user = userEvent.setup();
   renderWithMe(<Layout title="T">x</Layout>, meFor('user'));
-  await user.click(screen.getByRole('button', { name: 'Sair' }));
+  await user.click(screen.getByRole('button', { name: 'Menu da conta' }));
+  await user.click(screen.getByRole('menuitem', { name: 'Sair' }));
   expect(authApi.signOut).toHaveBeenCalled();
   await waitFor(() => expect(window.location.pathname).toBe('/entrar'));
 });
