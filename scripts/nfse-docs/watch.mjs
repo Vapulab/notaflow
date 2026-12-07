@@ -1,4 +1,4 @@
-// Check of the Sefin document pages and news: exits 1 and posts to Discord when a file or news link appears or disappears.
+// Check of the Sefin document pages, API list and news: exits 1 and posts to Discord when a file, API or news link appears or disappears.
 import { readFile, writeFile } from 'node:fs/promises';
 import { URL } from 'node:url';
 
@@ -12,6 +12,9 @@ const NEWS = 'https://www.gov.br/nfse/pt-br/noticias';
 const BASELINE = new URL('./baseline.txt', import.meta.url);
 const FILE_LINK = /href="([^"]+\.(?:zip|xlsx|xls|pdf))"/gi;
 const NEWS_LINK = /href="(https:\/\/www\.gov\.br\/nfse\/pt-br\/noticias\/[^"#?]+)"/gi;
+// New Sefin and ADN endpoints are announced only as links on this page, not as files (NT 009 v1.02, 2026-12-07).
+const APIS = 'https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/apis-prod-restrita-e-producao';
+const API_LINK = /href="(https:\/\/[a-z.]+\.nfse\.gov\.br\/[^"#]+)"/gi;
 
 async function links(page, pattern) {
   const response = await fetch(page, { headers: { 'user-agent': 'nfse-docs-watch' } });
@@ -23,9 +26,11 @@ async function links(page, pattern) {
 async function main() {
   const files = (await Promise.all(PAGES.map((page) => links(page, FILE_LINK)))).flat();
   const news = await links(NEWS, NEWS_LINK);
+  const apis = await links(APIS, API_LINK);
   if (files.length === 0) throw new Error('No file link found; the page layout may have changed');
   if (news.length === 0) throw new Error('No news link found; the page layout may have changed');
-  const current = [...new Set([...files, ...news])].sort();
+  if (apis.length === 0) throw new Error('No API link found; the page layout may have changed');
+  const current = [...new Set([...files, ...news, ...apis])].sort();
 
   if (process.argv.includes('--write')) {
     await writeFile(BASELINE, `${current.join('\n')}\n`);
