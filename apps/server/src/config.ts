@@ -125,6 +125,9 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       'POSTHOG_FEATURE_FLAGS_KEY must be a secret key (phs_), not a project token (phc_)',
     );
   }
+  if (env.POSTHOG_FEATURE_FLAGS_KEY && !env.POSTHOG_TOKEN) {
+    problems.push('POSTHOG_FEATURE_FLAGS_KEY needs POSTHOG_TOKEN');
+  }
   const google = pair(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET);
   if (google === 'half') problems.push('GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET go together');
   const turnstile = pair(env.TURNSTILE_SITE_KEY, env.TURNSTILE_SECRET_KEY);

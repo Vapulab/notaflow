@@ -52,44 +52,55 @@ export function posthogSefinApiFlags(
     disableGeoip: true,
   });
   // Only the HTTP status goes out: the SDK error text can carry the request.
-  client.on('error', (error) => {
-    const status = (error as { status?: unknown } | null)?.status;
-    onPollError(typeof status === 'number' ? status : null);
-  });
+  client.on('error', (error) => onPollError(pollErrorStatus(error)));
 
   // `true` is the only enabled value; `undefined` means no loaded rule, so v1 and a fallback.
   async function enabled(key: string, accountId: string): Promise<boolean | undefined> {
+    const value = await client.getFeatureFlag(key, accountId, {
+      onlyEvaluateLocally: true,
+      sendFeatureFlagEvents: false,
+      personProperties: { account_id: accountId },
+    });
+    return value === undefined ? undefined : value === true;
+  }
+
+  async function read(accountId: string, obra: boolean): Promise<SefinApi | 'fallback'> {
     try {
-      const value = await client.getFeatureFlag(key, accountId, {
-        onlyEvaluateLocally: true,
-        sendFeatureFlagEvents: false,
-        personProperties: { account_id: accountId },
-      });
-      return value === undefined ? undefined : value === true;
+      if (!client.isLocalEvaluationReady()) return 'fallback';
+      for (const key of obra ? [FLAG, FLAG_OBRA] : [FLAG]) {
+        const on = await enabled(key, accountId);
+        if (on === undefined) return 'fallback';
+        if (!on) return 'v1';
+      }
+      return 'v2';
     } catch {
-      return undefined;
+      return 'fallback';
     }
   }
 
   return {
     async forAccount(accountId, invoice) {
-      if (!client.isLocalEvaluationReady()) {
-        onFallback();
-        return 'v1';
-      }
-      const keys = invoice.obra ? [FLAG, FLAG_OBRA] : [FLAG];
-      for (const key of keys) {
-        const on = await enabled(key, accountId);
-        if (on === undefined) {
-          onFallback();
-          return 'v1';
-        }
-        if (!on) return 'v1';
-      }
-      return 'v2';
+      const api = await read(accountId, invoice.obra);
+      if (api !== 'fallback') return api;
+      onFallback();
+      return 'v1';
     },
     close: () => client.shutdown(),
   };
+}
+
+// The SDK ClientError has no status field; its fixed messages name the case without the key.
+const POLL_ERROR_STATUS: [RegExp, number][] = [
+  [/key is invalid/i, 401],
+  [/does not have permission/i, 403],
+  [/rate limited/i, 429],
+];
+
+function pollErrorStatus(error: unknown): number | null {
+  const status = (error as { status?: unknown } | null)?.status;
+  if (typeof status === 'number') return status;
+  const message = error instanceof Error ? error.message : '';
+  return POLL_ERROR_STATUS.find(([pattern]) => pattern.test(message))?.[1] ?? null;
 }
 
 export function fixedSefinApiFlags(api: SefinApi): SefinApiFlags {

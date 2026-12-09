@@ -61,6 +61,34 @@ test('a poll error reports only its HTTP status', () => {
   expect(onPollError.mock.calls).toEqual([[401], [null]]);
 });
 
+test('a poll error maps the SDK message of a 401, 403 or 429 to its status', () => {
+  const { client } = setup({});
+  const onPollError = vi.fn();
+  posthogSefinApiFlags(
+    { token: 'phc_test', host: 'https://us.i.posthog.com', featureFlagsKey: 'phs_secret' },
+    vi.fn(),
+    () => client,
+    onPollError,
+  );
+  const listener = (client.on as ReturnType<typeof vi.fn>).mock.calls.at(-1)?.[1] as (
+    e: unknown,
+  ) => void;
+  listener(new Error('Your project key or secret key is invalid. Setting next polling interval'));
+  listener(new Error('Your secret key does not have permission to fetch feature flag definitions'));
+  listener(new Error('You are being rate limited. Setting next polling interval to 60000ms.'));
+  listener(new Error('Invalid response when getting feature flags: {}'));
+  expect(onPollError.mock.calls).toEqual([[401], [403], [429], [null]]);
+});
+
+test('an SDK throw on the ready check gives v1 and one fallback', async () => {
+  const { flags, client, onFallback } = setup({ 'nfse-sefin-v2': true });
+  client.isLocalEvaluationReady = () => {
+    throw new Error('poller gone');
+  };
+  await expect(flags.forAccount('acc-1', { obra: false })).resolves.toBe('v1');
+  expect(onFallback).toHaveBeenCalledTimes(1);
+});
+
 test('a flag that is off gives v1 and is not a fallback', async () => {
   const { flags, onFallback } = setup({ 'nfse-sefin-v2': false });
   await expect(flags.forAccount('acc-1', { obra: false })).resolves.toBe('v1');

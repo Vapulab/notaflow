@@ -1,5 +1,6 @@
 import type {
   AccountContext,
+  Environment,
   InvoiceIssuer,
   InvoiceParty,
   IssueOutcome,
@@ -85,6 +86,15 @@ export type IssueResult =
   | { view: IssueResultView; repeat: false; sefinApi: SefinApi };
 
 // The API of an invoice already sent; a row without one (synced, or older than the choice) reads its XML root.
+export function sefinApiFor(
+  flags: SefinApiFlags,
+  hasV2: boolean,
+  accountId: string,
+  invoice: { obra: boolean },
+): Promise<SefinApi> {
+  return hasV2 ? flags.forAccount(accountId, invoice) : Promise.resolve('v1');
+}
+
 export function storedSefinApi(row: { sefinApi: SefinApi | null }, xml: string | null): SefinApi {
   if (row.sefinApi) return row.sefinApi;
   return xml && /^\s*(?:<\?xml[^>]*\?>\s*)?<NFSe\b[^>]*\sversao="1\.02"/.test(xml) ? 'v2' : 'v1';
@@ -103,6 +113,8 @@ export class IssueService {
       certificates: VaultCertificateStore;
       issuerFactory: IssuerFactory;
       flags: SefinApiFlags;
+      // False for an environment whose v2 URL is not known yet; the flag is then not read.
+      hasSefinV2: (environment: Environment) => boolean;
       exchangeRate: ExchangeRateSource;
       customerMail?: Pick<InvoiceMailer, 'sendAutomatic'>;
       now?: () => Date;
@@ -176,9 +188,12 @@ export class IssueService {
     if (!emitter) throw new HttpError(404, 'not_found');
     const certificate = await this.deps.certificates.loadActive(ctx, emitter.id);
     if (!certificate) throw new HttpError(409, 'no_active_certificate');
-    const sefinApi = await this.deps.flags.forAccount(ctx.accountId, {
-      obra: template.service.workSite !== undefined,
-    });
+    const sefinApi = await sefinApiFor(
+      this.deps.flags,
+      this.deps.hasSefinV2(emitter.environment),
+      ctx.accountId,
+      { obra: template.service.workSite !== undefined },
+    );
     const issuer = this.deps.issuerFactory({
       environment: emitter.environment,
       sefinApi,
@@ -359,9 +374,12 @@ export class IssueService {
       : null;
     const certificate = await this.deps.certificates.loadActive(ctx, emitter.id);
     if (!certificate) throw new HttpError(409, 'no_active_certificate');
-    const sefinApi = await this.deps.flags.forAccount(ctx.accountId, {
-      obra: workSite !== undefined,
-    });
+    const sefinApi = await sefinApiFor(
+      this.deps.flags,
+      this.deps.hasSefinV2(emitter.environment),
+      ctx.accountId,
+      { obra: workSite !== undefined },
+    );
     const issuer = this.deps.issuerFactory({
       environment: emitter.environment,
       sefinApi,

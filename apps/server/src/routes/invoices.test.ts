@@ -147,6 +147,16 @@ test('lookup does not ask the Sefin v2 when the v1 fails', async () => {
   expect(retry.statusCode).toBe(200);
 });
 
+test('lookup of a key with a letter in its random code reads the Sefin v2 only', async () => {
+  const { a } = await onboarded();
+  const [key] = await issueOnFake(t.fake, 1, 1, 'nt009v102');
+  expect(key?.slice(45, 49)).toMatch(/[A-Z]/);
+  t.fake.next('getNfse', { kind: 'reply', status: 500, body: 'down' }, { base: 'v1' });
+  const response = await lookup(a.accountId, key ?? '');
+  expect(response.statusCode).toBe(200);
+  expect(response.json()).toEqual({ id: expect.any(String) });
+});
+
 test('lookup of an unknown key of the emitter is 404 invoice_not_found', async () => {
   const { a } = await onboarded();
   const response = await lookup(a.accountId, '355030822' + '12345678000195' + '9'.repeat(27));

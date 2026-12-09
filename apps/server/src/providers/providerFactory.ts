@@ -7,6 +7,7 @@ import type {
 } from '@notaflow/core';
 import {
   createMtlsDispatcher,
+  ENDPOINTS,
   NacionalClient,
   type NacionalUrls,
   NacionalIssuer,
@@ -24,6 +25,12 @@ export type IssuerFactory = (input: {
   sefinApi: SefinApi;
   certificate: CertificateMaterial;
 }) => InvoiceIssuer;
+
+// Produção restrita has no v2 URL until the spike fills it, so its v2 entry points at the v1.
+export function hasSefinV2(urls: NacionalUrls | undefined, environment: Environment): boolean {
+  const sefin = (urls ?? ENDPOINTS[environment]).sefin;
+  return sefin.v2 !== sefin.v1;
+}
 
 export function nacionalProviderFactory(urls?: NacionalUrls): ProviderFactory {
   return ({ environment, sefinApi, certificate }) =>

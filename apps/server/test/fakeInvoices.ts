@@ -89,9 +89,10 @@ export const exportInput: DpsInput = {
   },
 };
 
-function clientFor(fake: Pick<FakeNacional, 'urls'>) {
+function clientFor(fake: Pick<FakeNacional, 'urls'>, sefinApi: 'v1' | 'v2' = 'v1') {
   return new NacionalClient({
     environment: 'producao_restrita',
+    sefinApi,
     dispatcher: new Agent(),
     urls: fake.urls,
   });
@@ -102,11 +103,12 @@ export async function issueOnFake(
   fake: Pick<FakeNacional, 'urls'>,
   count: number,
   start = 1,
+  layout: Parameters<typeof buildDpsXmlForLayout>[1] = 'nt004',
 ): Promise<string[]> {
-  const client = clientFor(fake);
+  const client = clientFor(fake, layout === 'nt009v102' ? 'v2' : 'v1');
   const keys: string[] = [];
   for (let n = start; n < start + count; n++) {
-    const result = await client.issue(buildDpsXmlForLayout({ ...base, number: n }, 'nt004').xml);
+    const result = await client.issue(buildDpsXmlForLayout({ ...base, number: n }, layout).xml);
     if (result.kind !== 'issued') throw new Error(`fake did not issue: ${JSON.stringify(result)}`);
     keys.push(result.accessKey);
   }

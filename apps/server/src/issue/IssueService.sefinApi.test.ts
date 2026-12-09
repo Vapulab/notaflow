@@ -10,7 +10,8 @@ import { COMPETENCE, withNewInvoiceSetup, xmlOf } from '../../test/newInvoiceSet
 import { createTestApp, type TestApp } from '../../test/testApp';
 import { invoiceEvents, invoices } from '../db/schema';
 import type { SefinApiFlags } from '../flags/sefinApiFlags';
-import { storedSefinApi } from './IssueService';
+import { hasSefinV2 } from '../providers/providerFactory';
+import { sefinApiFor, storedSefinApi } from './IssueService';
 
 // A flag double: `api` for every invoice, and v1 for an obra invoice while the obra flag is off.
 function stubFlags(start: SefinApi) {
@@ -53,6 +54,36 @@ describe('storedSefinApi', () => {
       'v1',
     );
     expect(storedSefinApi({ sefinApi: null }, null)).toBe('v1');
+  });
+});
+
+describe('sefinApiFor', () => {
+  test('produção restrita has no v2 URL yet, so it gets v1 and reads no flag', async () => {
+    expect(hasSefinV2(undefined, 'producao_restrita')).toBe(false);
+    const { state, flags } = stubFlags('v2');
+    const api = await sefinApiFor(flags, hasSefinV2(undefined, 'producao_restrita'), 'acc-1', {
+      obra: false,
+    });
+    expect(api).toBe('v1');
+    expect(state.reads).toEqual([]);
+  });
+
+  test('produção has a v2 URL, so the flag decides', async () => {
+    expect(hasSefinV2(undefined, 'producao')).toBe(true);
+    const { state, flags } = stubFlags('v2');
+    const api = await sefinApiFor(flags, hasSefinV2(undefined, 'producao'), 'acc-1', {
+      obra: false,
+    });
+    expect(api).toBe('v2');
+    expect(state.reads).toEqual([{ accountId: 'acc-1', obra: false }]);
+  });
+
+  test('a fake with its own v2 URL lets the flag decide in produção restrita', () => {
+    const urls = {
+      sefin: { v1: 'http://f/SefinNacional', v2: 'http://f/v2' },
+      adn: 'http://f/adn',
+    };
+    expect(hasSefinV2(urls, 'producao_restrita')).toBe(true);
   });
 });
 

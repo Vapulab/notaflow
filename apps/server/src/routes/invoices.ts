@@ -19,6 +19,8 @@ import { applyDocument } from '../sync/applyDocument';
 import { VaultCertificateStore } from '../vault/VaultCertificateStore';
 
 const ACCESS_KEY = /^[0-9A-Z]{50}$/;
+// TSChaveNFSe 1.02: [0-9]{9}[0-9A-Z]{14}[0-9]{22}[0-9A-Z]{4}[0-9], so the random code is 45..48.
+const LETTER_IN_RANDOM_CODE = /[A-Z]/;
 
 interface ListQuery {
   emitterId?: string;
@@ -175,8 +177,13 @@ export function invoiceRoutes(
       if (!certificate) throw new HttpError(409, 'no_active_certificate');
       // An imported key has no stored API: read v1 and ask v2 only when v1 does not have it.
       const read = (sefinApi: SefinApi) =>
-        deps.providerFactory({ environment: emitter.environment, sefinApi, certificate }).getInvoice(accessKey);
-      const invoice = (await read('v1')) ?? (await read('v2'));
+        deps
+          .providerFactory({ environment: emitter.environment, sefinApi, certificate })
+          .getInvoice(accessKey);
+      // Only a layout 1.02 key has letters in its random code, and the v1 may refuse that key.
+      const invoice = LETTER_IN_RANDOM_CODE.test(accessKey.slice(45, 49))
+        ? await read('v2')
+        : ((await read('v1')) ?? (await read('v2')));
       if (!invoice) throw new HttpError(404, 'invoice_not_found');
       if (invoice.provider.cnpj !== emitter.cnpj) throw new HttpError(404, 'emitter_not_found');
       const counts = { invoices: 0, events: 0, skipped: 0 };
