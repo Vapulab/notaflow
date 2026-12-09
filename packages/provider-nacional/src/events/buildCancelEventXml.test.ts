@@ -38,6 +38,18 @@ test('accepts an access key with an alphanumeric CNPJ', () => {
   ).toEqual([]);
 });
 
+// NT 009 v1.02: positions 41 to 44 are a random alphanumeric code.
+function newFormatKey(): string {
+  return '411370022' + '12345678000195' + '0'.repeat(22) + 'A1B2' + '7';
+}
+
+test('accepts a 1.02 access key with letters in the random code', () => {
+  expect(newFormatKey()).toHaveLength(50);
+  expect(buildCancelEventXml({ ...base, accessKey: newFormatKey() }).id).toBe(
+    `PRE${newFormatKey()}101101`,
+  );
+});
+
 test.each([
   ['a short justification', { justification: 'curto demais' }],
   ['a long justification', { justification: 'x'.repeat(256) }],

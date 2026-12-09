@@ -18,9 +18,12 @@ export interface CancelEventInput {
 const CANCEL_EVENT_CODE = '101101';
 // The event Id pattern (TSIdPedRegEvt) is stricter than TSChaveNFSe: type 1 = CPF, 2 = CNPJ (may hold letters).
 const ACCESS_KEY = /^[0-9]{8}(1[0-9]{14}|2[0-9A-Z]{14})[0-9]{27}$/;
+// NT 009 v1.02 (TSChaveNFSe): the 4 characters before the check digit are a random alphanumeric code.
+const ACCESS_KEY_V102 = /^[0-9]{9}[0-9A-Z]{14}[0-9]{22}[0-9A-Z]{4}[0-9]$/;
 
 export function buildCancelEventXml(input: CancelEventInput): { id: string; xml: string } {
-  if (!ACCESS_KEY.test(input.accessKey)) throw new RangeError('Invalid access key.');
+  if (!ACCESS_KEY.test(input.accessKey) && !ACCESS_KEY_V102.test(input.accessKey))
+    throw new RangeError('Invalid access key.');
   const justification = input.justification.trim();
   if (justification.length < 15 || justification.length > 255) {
     throw new RangeError('The justification must have 15 to 255 characters.');
