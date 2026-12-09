@@ -212,6 +212,14 @@ describe('Sefin API versions', () => {
     expect(fake.issuedCount()).toBe(0);
   });
 
+  test('refuses a DPS without a versao attribute with E1235', async () => {
+    const xml = buildDpsXml(dpsInput).xml.replace(/ versao="[^"]*"/, '');
+    expect(await client.issue(xml)).toMatchObject({
+      kind: 'rejected',
+      errors: [{ codigo: 'E1235' }],
+    });
+  });
+
   test('/SefinNacional refuses a 1.02 DPS with E1235', async () => {
     expect(await client.issue(buildDpsXml(v2Input).xml)).toMatchObject({
       kind: 'rejected',

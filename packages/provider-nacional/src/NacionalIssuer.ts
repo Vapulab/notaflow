@@ -33,7 +33,14 @@ export class NacionalIssuer implements InvoiceIssuer {
       appVersion: string;
       sefinApi: SefinApi;
     },
-  ) {}
+  ) {
+    // A mismatch would post one layout to the other API.
+    if (deps.client.sefinApi !== deps.sefinApi) {
+      throw new Error(
+        `Issuer API ${deps.sefinApi} does not match client API ${deps.client.sefinApi}`,
+      );
+    }
+  }
 
   buildTemplate(input: NewInvoiceInput): string {
     return JSON.stringify({ version: BUILT_TEMPLATE_VERSION, template: buildTemplate(input) });

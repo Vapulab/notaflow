@@ -210,3 +210,20 @@ test('with the v2 API, issue stores a 1.02 NFS-e and cancel works', async () => 
     kind: 'cancelled',
   });
 });
+
+test('refuses an issuer whose client points at another Sefin API', () => {
+  expect(
+    () =>
+      new NacionalIssuer({
+        client: new NacionalClient({
+          environment: 'producao_restrita',
+          dispatcher: new Agent(),
+          urls: fake.urls,
+        }),
+        certificate,
+        environment: 'producao_restrita',
+        appVersion: 'notaflow-test',
+        sefinApi: 'v2',
+      }),
+  ).toThrow(/does not match/);
+});

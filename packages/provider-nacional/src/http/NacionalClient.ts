@@ -101,6 +101,7 @@ function httpError(status: number, body: unknown): NacionalHttpError {
 }
 
 export class NacionalClient {
+  readonly sefinApi: SefinApi;
   private readonly sefin: string;
   private readonly adn: string;
   private readonly dispatcher: Dispatcher;
@@ -115,7 +116,8 @@ export class NacionalClient {
     urls?: NacionalUrls;
   }) {
     const urls = options.urls ?? ENDPOINTS[options.environment];
-    this.sefin = urls.sefin[options.sefinApi ?? 'v1'];
+    this.sefinApi = options.sefinApi ?? 'v1';
+    this.sefin = urls.sefin[this.sefinApi];
     this.adn = urls.adn;
     this.dispatcher = options.dispatcher;
     this.timeoutMs = options.timeoutMs ?? 30_000;
