@@ -52,7 +52,7 @@ try {
     AUTH_MODE: 'dev',
     DEV_USER_EMAIL: EMAIL,
     BETTER_AUTH_SECRET: 'screenshot-secret-'.repeat(3),
-    NACIONAL_FAKE_URL: fake.urls.sefin.replace('/SefinNacional', ''),
+    NACIONAL_FAKE_URL: fake.urls.sefin.v1.replace('/SefinNacional', ''),
   });
   app = buildApp({
     config,

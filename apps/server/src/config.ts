@@ -328,12 +328,14 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
             },
           }
         : null,
-    ...(fake ? {
-            nacionalUrls: {
-              sefin: { v1: `${fake}/SefinNacional`, v2: `${fake}/v2` },
-              adn: `${fake}/adn`,
-            },
-          } : {}),
+    ...(fake
+      ? {
+          nacionalUrls: {
+            sefin: { v1: `${fake}/SefinNacional`, v2: `${fake}/v2` },
+            adn: `${fake}/adn`,
+          },
+        }
+      : {}),
   };
 }
 
