@@ -85,7 +85,6 @@ export type IssueResult =
   | { view: IssueResultView; repeat: true }
   | { view: IssueResultView; repeat: false; sefinApi: SefinApi };
 
-// The API of an invoice already sent; a row without one (synced, or older than the choice) reads its XML root.
 export function sefinApiFor(
   flags: SefinApiFlags,
   hasV2: boolean,
@@ -95,6 +94,7 @@ export function sefinApiFor(
   return hasV2 ? flags.forAccount(accountId, invoice) : Promise.resolve('v1');
 }
 
+// The API of an invoice already sent; a row without one (synced, or older than the choice) reads its XML root.
 export function storedSefinApi(row: { sefinApi: SefinApi | null }, xml: string | null): SefinApi {
   if (row.sefinApi) return row.sefinApi;
   return xml && /^\s*(?:<\?xml[^>]*\?>\s*)?<NFSe\b[^>]*\sversao="1\.02"/.test(xml) ? 'v2' : 'v1';

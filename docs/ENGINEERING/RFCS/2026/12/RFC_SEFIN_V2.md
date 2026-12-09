@@ -93,7 +93,7 @@ Until the spike fills the v2 URL of produção restrita, the server sends every 
 3. The service asks the issuer factory for an issuer of `(environment, sefinApi, certificate)`. The issuer picks the base URL and the layout from that pair.
 4. A retry of the same idempotency key, a recovery of an `unknown` or `pending` row, and a cancel read `sefin_api` from the row, never from the flag.
 5. Obra gate: when the built DPS carries the obra group, the service uses `v1` whatever the flag says, until the gate opens. The gate is a second PostHog flag, `nfse-sefin-v2-obra`, per account like the main flag and off by default. An obra invoice goes to v2 only when both flags are on for its account. Builder's call: the gate can also be a constant that a later PR removes.
-6. Import by access key (`routes/invoices.ts`, `NacionalProvider.getInvoice`) has no stored row. It reads `GET /nfse/{key}` on v1 first and on v2 when v1 answers not found. `ProviderFactory` takes the API as an input.
+6. Import by access key (`routes/invoices.ts`, `NacionalProvider.getInvoice`) has no stored row. A key with a letter in its random code (positions 46 to 49) exists only in v2, so the import reads it from v2. Any other key reads `GET /nfse/{key}` on v1 first and on v2 when v1 answers not found. A v1 error other than not found does not fall back to v2. `ProviderFactory` takes the API as an input.
 
 The flag never changes the endpoint of an invoice after its first send. A flag change affects only the next new invoice.
 
@@ -138,7 +138,7 @@ A new module in the server, `apps/server/src/flags/`, wraps `posthog-node`:
 - `fake-nacional` serves the Sefin routes under `/SefinNacional` and under `/v2`. Under `/v2` it refuses a DPS or event with `versao` other than `1.02` (E1235), and under `/SefinNacional` it refuses `1.02`.
 - XSD tests: a DPS of each existing fixture in `nt009v102` passes `DPS_v1.02.xsd`; a cancel event passes `pedRegEvento_v1.02.xsd`.
 - `parseNfseXml` reads a 1.02 NFS-e with `emitRepres` and the new key format.
-- Server tests: an obra invoice goes to v1 with the main flag on and the obra gate off; import reads v1, then v2 on not found; a new invoice stores the flag value; a retry and a recovery after a flag change use the stored API; a cancel uses the stored API; the flag reader returns `v1` with no key, before load, and on error.
+- Server tests: an obra invoice goes to v1 with the main flag on and the obra gate off; import reads a key with a letter in its random code from v2 only, and any other key from v1, then v2 on not found; a new invoice stores the flag value; a retry and a recovery after a flag change use the stored API; a cancel uses the stored API; the flag reader returns `v1` with no key, before load, and on error.
 - Manual, before step 2 of the rollout: the produção restrita spike.
 
 ## C4
