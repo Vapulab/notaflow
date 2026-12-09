@@ -25,6 +25,7 @@ beforeEach(async () => {
     certificate,
     environment: 'producao_restrita',
     appVersion: 'notaflow-test',
+    sefinApi: 'v1',
   });
   templateXml = readFileSync(
     new URL('../../provider-nacional/test/fixtures/NFSE_EXPORT_FULL.xml', import.meta.url),
@@ -185,4 +186,27 @@ test('a copy of an export declares PIS/COFINS without incidence (08) and takes t
   if (outcome.kind !== 'issued') return;
   expect(outcome.invoice.xml).toMatch(/<piscofins><CST>08<\/CST>/);
   expect(outcome.invoice.xml).toContain('<pTotTribSN>3.12</pTotTribSN>');
+});
+
+test('with the v2 API, issue stores a 1.02 NFS-e and cancel works', async () => {
+  const v2 = new NacionalIssuer({
+    client: new NacionalClient({
+      environment: 'producao_restrita',
+      dispatcher: new Agent(),
+      urls: fake.urls,
+      sefinApi: 'v2',
+      timeoutMs: 300,
+    }),
+    certificate,
+    environment: 'producao_restrita',
+    appVersion: 'notaflow-test',
+    sefinApi: 'v2',
+  });
+  const issued = await v2.issue(request(7));
+  expect(issued.kind).toBe('issued');
+  if (issued.kind !== 'issued') return;
+  expect(issued.invoice.xml).toContain('versao="1.02"');
+  expect(await v2.cancel(issued.invoice.accessKey, '1', 'Valor do serviço incorreto')).toMatchObject({
+    kind: 'cancelled',
+  });
 });

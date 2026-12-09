@@ -31,7 +31,7 @@ export class NacionalIssuer implements InvoiceIssuer {
       certificate: CertificateMaterial;
       environment: Environment;
       appVersion: string;
-      sefinApi?: SefinApi;
+      sefinApi: SefinApi;
     },
   ) {}
 
@@ -57,7 +57,7 @@ export class NacionalIssuer implements InvoiceIssuer {
         ...request,
         environment: this.deps.environment,
         appVersion: this.deps.appVersion,
-        sefinApi: this.deps.sefinApi ?? 'v1',
+        sefinApi: this.deps.sefinApi,
       });
       const dps = buildDpsXml(input);
       id = dps.id;
@@ -106,7 +106,7 @@ export class NacionalIssuer implements InvoiceIssuer {
       accessKey,
       reason,
       justification,
-      sefinApi: this.deps.sefinApi ?? 'v1',
+      sefinApi: this.deps.sefinApi,
     });
     const signed = await this.signer.sign({
       xml,

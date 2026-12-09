@@ -73,23 +73,23 @@ export async function startFakeNacional(
   const emitterName = escapeXml(options.emitterName ?? 'EMPRESA TESTE LTDA');
 
   const routes: { route: FakeRoute; method: string; pattern: RegExp; handle: Handler }[] = [
-    { route: 'issue', method: 'POST', pattern: /^\/SefinNacional\/nfse$/, handle: issue },
+    { route: 'issue', method: 'POST', pattern: /^\/(?:SefinNacional|v2)\/nfse$/, handle: issue },
     {
       route: 'getNfse',
       method: 'GET',
-      pattern: /^\/SefinNacional\/nfse\/([0-9A-Z]{50})$/,
+      pattern: /^\/(?:SefinNacional|v2)\/nfse\/([0-9A-Z]{50})$/,
       handle: getNfse,
     },
     {
       route: 'getDps',
       method: 'GET',
-      pattern: /^\/SefinNacional\/dps\/([0-9A-Z]+)$/,
+      pattern: /^\/(?:SefinNacional|v2)\/dps\/([0-9A-Z]+)$/,
       handle: getDps,
     },
     {
       route: 'event',
       method: 'POST',
-      pattern: /^\/SefinNacional\/nfse\/([0-9A-Z]{50})\/eventos$/,
+      pattern: /^\/(?:SefinNacional|v2)\/nfse\/([0-9A-Z]{50})\/eventos$/,
       handle: event,
     },
     { route: 'dfe', method: 'GET', pattern: /^\/adn\/contribuintes\/DFe\/([0-9]+)$/, handle: dfe },
@@ -101,11 +101,13 @@ export async function startFakeNacional(
     },
   ];
 
-  function issue(_match: RegExpMatchArray, body: string): Reply {
+  function issue(_match: RegExpMatchArray, body: string, url: URL): Reply {
     const dpsXml = gunzipBase64((JSON.parse(body) as { dpsXmlGZipB64: string }).dpsXmlGZipB64);
     if (!dpsXml.startsWith('<?xml')) {
       return reject(400, 'E1229', 'Xml não está utilizando codificação UTF-8.');
     }
+    const layoutError = checkLayout(dpsXml, url);
+    if (layoutError) return layoutError;
     const dps = readDps(dpsXml);
     if (needsWorkSite(dps.nationalTaxCode) && !dps.hasWorkSite) return reject(400, 'E0370', E0370);
     if (state.keysByDpsId.has(dps.id)) {
@@ -158,7 +160,7 @@ export async function startFakeNacional(
     return { status: 200, body: { idDps: match[1], chaveAcesso: accessKey } };
   }
 
-  function event(match: RegExpMatchArray, body: string): Reply {
+  function event(match: RegExpMatchArray, body: string, url: URL): Reply {
     const invoice = state.invoices.get(match[1] ?? '');
     if (!invoice) return reject(404, 'E0404', 'NFS-e não encontrada.');
     const requestXml = gunzipBase64(
@@ -168,6 +170,8 @@ export async function startFakeNacional(
     if (!requestXml.startsWith('<?xml')) {
       return reject(400, 'E1229', 'Xml não está utilizando codificação UTF-8.');
     }
+    const layoutError = checkLayout(requestXml, url);
+    if (layoutError) return layoutError;
     if (invoice.cancelled) {
       // The real rejection body is unknown (RFC Stage 0 Results); this is the shape the client reads.
       return { status: 400, body: { erro: { Codigo: 'E0840', Descricao: 'NFS-e já cancelada.' } } };
@@ -231,6 +235,14 @@ export async function startFakeNacional(
         mensagem: 'Parâmetros do convênio recuperados com sucesso.',
       },
     };
+  }
+
+  // Each Sefin API takes one layout: v1 takes 1.01 and v2 takes 1.02.
+  function checkLayout(xml: string, url: URL): Reply | null {
+    const expected = url.pathname.startsWith('/v2/') ? '1.02' : '1.01';
+    const sent = /<(?:DPS|pedRegEvento)\b[^>]*\sversao="([^"]*)"/.exec(xml)?.[1];
+    if (sent === expected) return null;
+    return reject(400, 'E1235', `Versão do leiaute ${sent ?? 'ausente'} não aceita nesta API; use ${expected}.`);
   }
 
   function reject(status: number, code: string, message: string): Reply {

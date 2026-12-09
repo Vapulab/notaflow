@@ -40,11 +40,13 @@ export function nacionalIssuerFactory(urls?: NacionalUrls, timeoutMs?: number): 
       client: new NacionalClient({
         environment,
         dispatcher: createMtlsDispatcher(certificate),
+        sefinApi: 'v1',
         ...(urls ? { urls } : {}),
         ...(timeoutMs ? { timeoutMs } : {}),
       }),
       certificate,
       environment,
+      sefinApi: 'v1',
       appVersion: 'notaflow-1b',
     });
 }

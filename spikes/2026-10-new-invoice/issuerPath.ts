@@ -11,6 +11,7 @@ const issuer = new NacionalIssuer({
   client,
   certificate,
   environment: 'producao_restrita',
+  sefinApi: 'v1',
   appVersion: 'notaflow-2a-check',
 });
 const series = env('NOTAFLOW_DPS_SERIES');
