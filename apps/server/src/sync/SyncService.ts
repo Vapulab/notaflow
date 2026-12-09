@@ -79,7 +79,7 @@ export class SyncService {
     try {
       const certificate = await this.deps.certificates.loadActive(ctx, emitterId);
       if (!certificate) throw new Error('no active certificate');
-      const provider = this.deps.providerFactory({ environment, certificate });
+      const provider = this.deps.providerFactory({ environment, sefinApi: 'v1', certificate });
       for (let n = 0; n < (this.deps.maxBatches ?? 200); n++) {
         const batch = await this.withRetry(() => provider.fetchSince(result.lastNsu));
         this.deps.db.transaction(() => {

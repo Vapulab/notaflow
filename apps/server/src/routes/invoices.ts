@@ -1,3 +1,4 @@
+import type { SefinApi } from '@notaflow/core';
 import type { R2Client } from '@notaflow/r2';
 import type { FastifyInstance } from 'fastify';
 import { accountContext } from '../auth/guards';
@@ -172,9 +173,10 @@ export function invoiceRoutes(
       if (!emitter) throw new HttpError(404, 'emitter_not_found');
       const certificate = await certificates.loadActive(ctx, emitter.id);
       if (!certificate) throw new HttpError(409, 'no_active_certificate');
-      const invoice = await deps
-        .providerFactory({ environment: emitter.environment, certificate })
-        .getInvoice(accessKey);
+      // An imported key has no stored API: read v1 and ask v2 only when v1 does not have it.
+      const read = (sefinApi: SefinApi) =>
+        deps.providerFactory({ environment: emitter.environment, sefinApi, certificate }).getInvoice(accessKey);
+      const invoice = (await read('v1')) ?? (await read('v2'));
       if (!invoice) throw new HttpError(404, 'invoice_not_found');
       if (invoice.provider.cnpj !== emitter.cnpj) throw new HttpError(404, 'emitter_not_found');
       const counts = { invoices: 0, events: 0, skipped: 0 };

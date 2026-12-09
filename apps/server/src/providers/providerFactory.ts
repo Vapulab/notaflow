@@ -15,6 +15,7 @@ import {
 
 export type ProviderFactory = (input: {
   environment: Environment;
+  sefinApi: SefinApi;
   certificate: CertificateMaterial;
 }) => InvoiceProvider;
 
@@ -25,11 +26,12 @@ export type IssuerFactory = (input: {
 }) => InvoiceIssuer;
 
 export function nacionalProviderFactory(urls?: NacionalUrls): ProviderFactory {
-  return ({ environment, certificate }) =>
+  return ({ environment, sefinApi, certificate }) =>
     new NacionalProvider(
       new NacionalClient({
         environment,
         dispatcher: createMtlsDispatcher(certificate),
+        sefinApi,
         ...(urls ? { urls } : {}),
       }),
       certificate.cnpj,
