@@ -1,6 +1,7 @@
+import type { SefinApi } from '@notaflow/core';
 import { type Dispatcher, request } from 'undici';
 import type { Environment } from '../dps/types';
-import { ENDPOINTS } from './endpoints';
+import { ENDPOINTS, type NacionalUrls } from './endpoints';
 import { gunzipBase64, gzipBase64 } from './gzipBase64';
 
 export interface SefinError {
@@ -100,18 +101,22 @@ function httpError(status: number, body: unknown): NacionalHttpError {
 }
 
 export class NacionalClient {
-  private readonly urls: { sefin: string; adn: string };
+  private readonly sefin: string;
+  private readonly adn: string;
   private readonly dispatcher: Dispatcher;
   private readonly timeoutMs: number;
 
   constructor(options: {
     environment: Environment;
     dispatcher: Dispatcher;
+    sefinApi?: SefinApi;
     timeoutMs?: number;
     // Points the client at the local fake (packages/fake-nacional) instead of gov.br.
-    urls?: { sefin: string; adn: string };
+    urls?: NacionalUrls;
   }) {
-    this.urls = options.urls ?? ENDPOINTS[options.environment];
+    const urls = options.urls ?? ENDPOINTS[options.environment];
+    this.sefin = urls.sefin[options.sefinApi ?? 'v1'];
+    this.adn = urls.adn;
     this.dispatcher = options.dispatcher;
     this.timeoutMs = options.timeoutMs ?? 30_000;
   }
@@ -119,7 +124,7 @@ export class NacionalClient {
   async issue(signedDpsXml: string): Promise<IssueResult> {
     let response: { status: number; body: unknown };
     try {
-      response = await this.call('POST', `${this.urls.sefin}/nfse`, {
+      response = await this.call('POST', `${this.sefin}/nfse`, {
         dpsXmlGZipB64: gzipBase64(withDeclaration(signedDpsXml)),
       });
     } catch (error) {
@@ -161,7 +166,7 @@ export class NacionalClient {
   async findByDpsId(dpsId: string): Promise<DpsLookup> {
     const { status, body } = await this.call(
       'GET',
-      `${this.urls.sefin}/dps/${encodeURIComponent(dpsId)}`,
+      `${this.sefin}/dps/${encodeURIComponent(dpsId)}`,
     );
     if (status === 200) return { kind: 'found', accessKey: String((body as Json).chaveAcesso) };
     // A proxy or gateway 404 is not an answer about the DPS, so only a JSON body means not found.
@@ -176,14 +181,14 @@ export class NacionalClient {
   async getNfse(accessKey: string): Promise<string> {
     const { status, body } = await this.call(
       'GET',
-      `${this.urls.sefin}/nfse/${encodeURIComponent(accessKey)}`,
+      `${this.sefin}/nfse/${encodeURIComponent(accessKey)}`,
     );
     if (status !== 200) throw httpError(status, body);
     return gunzipBase64(String((body as Json).nfseXmlGZipB64));
   }
 
   async registerEvent(accessKey: string, signedEventXml: string): Promise<EventResult> {
-    const url = `${this.urls.sefin}/nfse/${encodeURIComponent(accessKey)}/eventos`;
+    const url = `${this.sefin}/nfse/${encodeURIComponent(accessKey)}/eventos`;
     const { status, body } = await this.call('POST', url, {
       pedidoRegistroEventoXmlGZipB64: gzipBase64(withDeclaration(signedEventXml)),
     });
@@ -204,7 +209,7 @@ export class NacionalClient {
   }
 
   async fetchDfe(nsu: number, cnpj: string): Promise<DfeBatch> {
-    const url = `${this.urls.adn}/contribuintes/DFe/${nsu}?cnpjConsulta=${encodeURIComponent(cnpj)}&lote=true`;
+    const url = `${this.adn}/contribuintes/DFe/${nsu}?cnpjConsulta=${encodeURIComponent(cnpj)}&lote=true`;
     const { status, body } = await this.call('GET', url);
     // The ADN answers 400 and 404 with a full batch body, so read the body before the status.
     const data = body as {
@@ -230,7 +235,7 @@ export class NacionalClient {
   }
 
   async checkConvenio(municipality: string): Promise<unknown> {
-    const url = `${this.urls.adn}/parametrizacao/${encodeURIComponent(municipality)}/convenio`;
+    const url = `${this.adn}/parametrizacao/${encodeURIComponent(municipality)}/convenio`;
     const { status, body } = await this.call('GET', url);
     if (status !== 200) throw httpError(status, body);
     return body;

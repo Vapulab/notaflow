@@ -7,6 +7,7 @@ import type {
 import {
   createMtlsDispatcher,
   NacionalClient,
+  type NacionalUrls,
   NacionalIssuer,
   NacionalProvider,
 } from '@notaflow/provider-nacional';
@@ -21,7 +22,7 @@ export type IssuerFactory = (input: {
   certificate: CertificateMaterial;
 }) => InvoiceIssuer;
 
-export function nacionalProviderFactory(urls?: { sefin: string; adn: string }): ProviderFactory {
+export function nacionalProviderFactory(urls?: NacionalUrls): ProviderFactory {
   return ({ environment, certificate }) =>
     new NacionalProvider(
       new NacionalClient({
@@ -34,7 +35,7 @@ export function nacionalProviderFactory(urls?: { sefin: string; adn: string }): 
 }
 
 export function nacionalIssuerFactory(
-  urls?: { sefin: string; adn: string },
+  urls?: NacionalUrls,
   timeoutMs?: number,
   nt009V101 = false,
   nt009From?: Date,

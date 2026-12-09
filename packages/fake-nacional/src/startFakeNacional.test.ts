@@ -39,7 +39,7 @@ describe('issue', () => {
 
   test('refuses a DPS without the XML declaration with E1229, like the real Sefin', async () => {
     // NacionalClient always adds the declaration, so send through a raw request.
-    const response = await fetch(`${fake.urls.sefin}/nfse`, {
+    const response = await fetch(`${fake.urls.sefin.v1}/nfse`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ dpsXmlGZipB64: gzipBase64(buildDpsXml(dpsInput).xml) }),
@@ -176,7 +176,7 @@ describe('convênio and scenarios', () => {
   });
 
   test('POST /__fake/next queues a scenario over HTTP', async () => {
-    await fetch(fake.urls.sefin.replace('/SefinNacional', '/__fake/next'), {
+    await fetch(fake.urls.sefin.v1.replace('/SefinNacional', '/__fake/next'), {
       method: 'POST',
       body: JSON.stringify({ route: 'convenio', kind: 'reply', status: 503, body: 'down' }),
     });

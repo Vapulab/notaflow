@@ -30,6 +30,7 @@ export { buildCancelEventXml } from './events/buildCancelEventXml';
 export type { CancelEventInput, CancelReason } from './events/buildCancelEventXml';
 export { createMtlsDispatcher } from './http/createMtlsDispatcher';
 export { ENDPOINTS } from './http/endpoints';
+export type { NacionalUrls } from './http/endpoints';
 export { gunzipBase64, gzipBase64 } from './http/gzipBase64';
 export { isDuplicateDps, NacionalClient, NacionalHttpError } from './http/NacionalClient';
 export { NacionalIssuer } from './NacionalIssuer';

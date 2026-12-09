@@ -1,3 +1,4 @@
+import type { NacionalUrls } from '@notaflow/provider-nacional';
 import type { R2Settings } from '@notaflow/r2';
 
 export type AuthConfig = { mode: 'session' } | { mode: 'dev'; email: string };
@@ -37,7 +38,7 @@ export interface Config {
   lifecycleStartAt: Date | null;
   // The release is the deployed commit (RELEASE, or the tag of IMAGE), so an error points at it.
   sentry: { serverDsn: string | null; webDsn: string | null; release: string | null };
-  nacionalUrls?: { sefin: string; adn: string };
+  nacionalUrls?: NacionalUrls;
   // NFSE_NT009_V101: the NT 009 v1.01 DPS layout (release 2), off until the Sefin runs it.
   nt009V101: boolean;
   // NFSE_NT009_FROM: replaces the production date of NT 009 when the Sefin moves it; null keeps layout.ts.
@@ -327,7 +328,12 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
             },
           }
         : null,
-    ...(fake ? { nacionalUrls: { sefin: `${fake}/SefinNacional`, adn: `${fake}/adn` } } : {}),
+    ...(fake ? {
+            nacionalUrls: {
+              sefin: { v1: `${fake}/SefinNacional`, v2: `${fake}/v2` },
+              adn: `${fake}/adn`,
+            },
+          } : {}),
   };
 }
 

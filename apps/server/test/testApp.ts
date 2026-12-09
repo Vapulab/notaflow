@@ -67,7 +67,7 @@ export async function createTestApp(
     AUTH_MODE: 'session',
     BETTER_AUTH_SECRET: 'test-secret-'.repeat(4),
     SIGNUP_OPEN: 'true',
-    NACIONAL_FAKE_URL: fake.urls.sefin.replace('/SefinNacional', ''),
+    NACIONAL_FAKE_URL: fake.urls.sefin.v1.replace('/SefinNacional', ''),
     ...options.env,
   });
   const mail: MailMessage[] = [];

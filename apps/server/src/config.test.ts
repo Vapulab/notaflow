@@ -70,7 +70,7 @@ test('the fake URL becomes the Sefin and ADN base URLs', () => {
     NACIONAL_FAKE_URL: 'http://127.0.0.1:4010',
   });
   expect(config.nacionalUrls).toEqual({
-    sefin: 'http://127.0.0.1:4010/SefinNacional',
+    sefin: { v1: 'http://127.0.0.1:4010/SefinNacional', v2: 'http://127.0.0.1:4010/v2' },
     adn: 'http://127.0.0.1:4010/adn',
   });
 });

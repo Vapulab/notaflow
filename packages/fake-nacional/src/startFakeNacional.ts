@@ -14,7 +14,7 @@ export type FakeOutcome =
   { kind: 'reply'; status: number; body: unknown } | { kind: 'delay'; ms: number };
 
 export interface FakeNacional {
-  urls: { sefin: string; adn: string };
+  urls: { sefin: { v1: string; v2: string }; adn: string };
   next(route: FakeRoute, outcome: FakeOutcome): void;
   reset(): void;
   issuedCount(): number;
@@ -275,7 +275,7 @@ export async function startFakeNacional(
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
   const fake: FakeNacional = {
-    urls: { sefin: `${base}/SefinNacional`, adn: `${base}/adn` },
+    urls: { sefin: { v1: `${base}/SefinNacional`, v2: `${base}/v2` }, adn: `${base}/adn` },
     next(route, outcome) {
       queue.set(route, [...(queue.get(route) ?? []), outcome]);
     },
