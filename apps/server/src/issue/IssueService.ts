@@ -6,6 +6,7 @@ import type {
   IssueSource,
   NewInvoiceInput,
   PartyAddress,
+  SefinApi,
   WorkSite,
 } from '@notaflow/core';
 import {
@@ -22,6 +23,7 @@ import {
 import { country, municipality } from '../data/places';
 import { serviceCode } from '../data/serviceCodes';
 import type { Database } from '../db/openDatabase';
+import type { SefinApiFlags } from '../flags/sefinApiFlags';
 import { isCalendarDate, xsdDescription } from '../domain/xmlText';
 import { BACEN_CURRENCY, convertToCents, type ExchangeRateSource } from '../exchange/ptax';
 import { HttpError } from '../httpError';
@@ -77,6 +79,17 @@ export interface IssueResultView {
   errors?: { code: string; message: string }[];
 }
 
+// A repeat sent nothing, so it has no API to count.
+export type IssueResult =
+  | { view: IssueResultView; repeat: true }
+  | { view: IssueResultView; repeat: false; sefinApi: SefinApi };
+
+// The API of an invoice already sent; a row without one (synced, or older than the choice) reads its XML root.
+export function storedSefinApi(row: { sefinApi: SefinApi | null }, xml: string | null): SefinApi {
+  if (row.sefinApi) return row.sefinApi;
+  return xml && /^\s*(?:<\?xml[^>]*\?>\s*)?<NFSe\b[^>]*\sversao="1\.02"/.test(xml) ? 'v2' : 'v1';
+}
+
 export class IssueService {
   private readonly invoices: InvoiceRepository;
   private readonly emitters: EmitterRepository;
@@ -89,6 +102,7 @@ export class IssueService {
       db: Database;
       certificates: VaultCertificateStore;
       issuerFactory: IssuerFactory;
+      flags: SefinApiFlags;
       exchangeRate: ExchangeRateSource;
       customerMail?: Pick<InvoiceMailer, 'sendAutomatic'>;
       now?: () => Date;
@@ -128,7 +142,7 @@ export class IssueService {
     actor: string,
     input: IssueInput,
     idempotencyKey?: string,
-  ): Promise<{ view: IssueResultView; repeat: boolean }> {
+  ): Promise<IssueResult> {
     const { state, xml, template } = this.loadTemplate(ctx, input.templateInvoiceId);
     const repeated = () =>
       idempotencyKey
@@ -162,7 +176,14 @@ export class IssueService {
     if (!emitter) throw new HttpError(404, 'not_found');
     const certificate = await this.deps.certificates.loadActive(ctx, emitter.id);
     if (!certificate) throw new HttpError(409, 'no_active_certificate');
-    const issuer = this.deps.issuerFactory({ environment: emitter.environment, certificate });
+    const sefinApi = await this.deps.flags.forAccount(ctx.accountId, {
+      obra: template.service.workSite !== undefined,
+    });
+    const issuer = this.deps.issuerFactory({
+      environment: emitter.environment,
+      sefinApi,
+      certificate,
+    });
 
     const templateCustomer = template.customer;
     const description = checkDescription(input.description) ?? template.service.description;
@@ -196,7 +217,7 @@ export class IssueService {
         environment: emitter.environment,
         templateOf: input.templateInvoiceId,
         ...(idempotencyKey ? { idempotencyKey } : {}),
-        sefinApi: 'v1',
+        sefinApi,
       });
       this.audit.record({
         userEmail: actor,
@@ -226,6 +247,7 @@ export class IssueService {
     return {
       view: this.record(ctx, actor, 'invoice.issue', pending.id, emitter.id, outcome),
       repeat: false,
+      sefinApi,
     };
   }
 
@@ -234,7 +256,7 @@ export class IssueService {
     actor: string,
     input: NewInvoiceRequest,
     idempotencyKey?: string,
-  ): Promise<{ view: IssueResultView; repeat: boolean }> {
+  ): Promise<IssueResult> {
     const emitter = this.emitters.get(ctx, input.emitterId);
     if (!emitter) throw new HttpError(404, 'not_found');
     const repeated = () =>
@@ -337,7 +359,14 @@ export class IssueService {
       : null;
     const certificate = await this.deps.certificates.loadActive(ctx, emitter.id);
     if (!certificate) throw new HttpError(409, 'no_active_certificate');
-    const issuer = this.deps.issuerFactory({ environment: emitter.environment, certificate });
+    const sefinApi = await this.deps.flags.forAccount(ctx.accountId, {
+      obra: workSite !== undefined,
+    });
+    const issuer = this.deps.issuerFactory({
+      environment: emitter.environment,
+      sefinApi,
+      certificate,
+    });
 
     const description = checkDescription(input.description) ?? service.description;
     const newInvoice: NewInvoiceInput = {
@@ -405,7 +434,7 @@ export class IssueService {
         templateOf: null,
         issueTemplate: template,
         ...(idempotencyKey ? { idempotencyKey } : {}),
-        sefinApi: 'v1',
+        sefinApi,
       });
       this.audit.record({
         userEmail: actor,
@@ -433,6 +462,7 @@ export class IssueService {
     return {
       view: this.record(ctx, actor, 'invoice.issue', pending.id, emitter.id, outcome),
       repeat: false,
+      sefinApi,
     };
   }
 
@@ -450,7 +480,11 @@ export class IssueService {
     };
   }
 
-  async reconcile(ctx: AccountContext, actor: string, invoiceId: string): Promise<IssueResultView> {
+  async reconcile(
+    ctx: AccountContext,
+    actor: string,
+    invoiceId: string,
+  ): Promise<{ view: IssueResultView; sefinApi: SefinApi }> {
     const state = this.invoices.issueState(ctx, invoiceId);
     if (!state) throw new HttpError(404, 'not_found');
     if (
@@ -464,8 +498,13 @@ export class IssueService {
     if (!emitter) throw new HttpError(404, 'not_found');
     const certificate = await this.deps.certificates.loadActive(ctx, emitter.id);
     if (!certificate) throw new HttpError(409, 'no_active_certificate');
-    // The invoice's own environment: the emitter may have switched since the first send.
-    const issuer = this.deps.issuerFactory({ environment: state.environment, certificate });
+    // The invoice's own environment and API: the emitter or the flag may have changed since the first send.
+    const sefinApi = storedSefinApi(state, null);
+    const issuer = this.deps.issuerFactory({
+      environment: state.environment,
+      sefinApi,
+      certificate,
+    });
 
     let found: Awaited<ReturnType<InvoiceIssuer['findIssued']>>;
     try {
@@ -478,11 +517,12 @@ export class IssueService {
       );
     }
     if (found) {
-      return this.record(ctx, actor, 'invoice.reconcile', invoiceId, emitter.id, {
+      const view = this.record(ctx, actor, 'invoice.reconcile', invoiceId, emitter.id, {
         kind: 'issued',
         invoice: found,
         recovered: true,
       });
+      return { view, sefinApi };
     }
     const { source, customer } = this.resendSource(ctx, state);
     // The stored source must still rebuild the same DPS id, or the resend would not be this invoice.
@@ -513,7 +553,10 @@ export class IssueService {
       description: state.description,
       ...(customer ? { customer } : {}),
     });
-    return this.record(ctx, actor, 'invoice.reconcile', invoiceId, emitter.id, outcome);
+    return {
+      view: this.record(ctx, actor, 'invoice.reconcile', invoiceId, emitter.id, outcome),
+      sefinApi,
+    };
   }
 
   async cancel(
@@ -522,7 +565,10 @@ export class IssueService {
     invoiceId: string,
     reason: '1' | '2' | '9',
     justification: string,
-  ): Promise<{ id: string; status: 'cancelled'; alreadyCancelled?: true }> {
+  ): Promise<{
+    result: { id: string; status: 'cancelled'; alreadyCancelled?: true };
+    sefinApi: SefinApi;
+  }> {
     const invoice = this.invoices.get(ctx, invoiceId);
     if (!invoice) throw new HttpError(404, 'not_found');
     if (invoice.status !== 'issued' || !invoice.accessKey) throw new HttpError(409, 'not_issued');
@@ -530,8 +576,16 @@ export class IssueService {
     if (text.length < 15 || text.length > 255) throw new HttpError(400, 'invalid_justification');
     const certificate = await this.deps.certificates.loadActive(ctx, invoice.emitterId);
     if (!certificate) throw new HttpError(409, 'no_active_certificate');
-    // The invoice's own environment, even when the emitter has switched since.
-    const issuer = this.deps.issuerFactory({ environment: invoice.environment, certificate });
+    // The invoice's own environment and API, even when the emitter or the flag has changed since.
+    const sefinApi = storedSefinApi(
+      invoice,
+      invoice.sefinApi ? null : this.invoices.xml(ctx, invoiceId),
+    );
+    const issuer = this.deps.issuerFactory({
+      environment: invoice.environment,
+      sefinApi,
+      certificate,
+    });
     const audit = (result: 'ok' | 'refused' | 'error', detail: string) =>
       this.audit.record({
         userEmail: actor,
@@ -554,7 +608,7 @@ export class IssueService {
       // The first cancel reached the Sefin, even if its answer did not reach us.
       this.invoices.markCancelled(ctx, invoiceId);
       audit('ok', 'already cancelled at the Sefin');
-      return { id: invoiceId, status: 'cancelled', alreadyCancelled: true };
+      return { result: { id: invoiceId, status: 'cancelled', alreadyCancelled: true }, sefinApi };
     }
     if (outcome.kind === 'rejected') {
       audit('refused', `${outcome.error.code} ${outcome.error.message}`);
@@ -570,7 +624,7 @@ export class IssueService {
       this.invoices.markCancelled(ctx, invoiceId);
     });
     audit('ok', `reason ${reason}`);
-    return { id: invoiceId, status: 'cancelled' };
+    return { result: { id: invoiceId, status: 'cancelled' }, sefinApi };
   }
 
   // A built invoice resends its stored template as sent; it is never rebuilt from current records.

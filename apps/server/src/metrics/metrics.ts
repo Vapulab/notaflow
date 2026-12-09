@@ -1,4 +1,5 @@
 import { Counter, collectDefaultMetrics, Gauge, Histogram, Registry } from 'prom-client';
+import type { SefinApi } from '@notaflow/core';
 
 export type Module = 'auth' | 'issue' | 'sync' | 'onboarding' | 'mail' | 'admin' | 'app' | 'web';
 
@@ -39,8 +40,8 @@ export class Metrics {
   readonly registry = new Registry();
   private readonly httpRequests: Counter<'module' | 'method' | 'status'>;
   private readonly httpDuration: Histogram<'module'>;
-  private readonly invoicesIssued: Counter<'result'>;
-  private readonly invoicesCancelled: Counter<'result'>;
+  private readonly invoicesIssued: Counter<'result' | 'api'>;
+  private readonly invoicesCancelled: Counter<'result' | 'api'>;
   private readonly danfseOnDemandTotal: Counter;
   private readonly featureFlagFallbackTotal: Counter;
   private readonly danfseLinkViewsTotal: Counter;
@@ -74,14 +75,14 @@ export class Metrics {
     });
     this.invoicesIssued = new Counter({
       name: 'invoices_issued_total',
-      help: 'Issue attempts by result: issued, rejected, uncertain',
-      labelNames: ['result'],
+      help: 'Issue attempts by result (issued, rejected, uncertain) and Sefin API',
+      labelNames: ['result', 'api'],
       registers,
     });
     this.invoicesCancelled = new Counter({
       name: 'invoices_cancelled_total',
-      help: 'Cancel attempts by result',
-      labelNames: ['result'],
+      help: 'Cancel attempts by result and Sefin API',
+      labelNames: ['result', 'api'],
       registers,
     });
     this.danfseOnDemandTotal = new Counter({
@@ -321,12 +322,12 @@ export class Metrics {
     this.httpDuration.observe({ module }, seconds);
   }
 
-  invoice(result: string): void {
-    this.invoicesIssued.inc({ result });
+  invoice(result: string, api: SefinApi): void {
+    this.invoicesIssued.inc({ result, api });
   }
 
-  cancel(result: string): void {
-    this.invoicesCancelled.inc({ result });
+  cancel(result: string, api: SefinApi): void {
+    this.invoicesCancelled.inc({ result, api });
   }
 
   flagFallback(): void {

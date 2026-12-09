@@ -6,6 +6,7 @@ import type { Dispatcher } from 'undici';
 import type { ReportRunner } from '../src/reports/ReportRunner';
 import type { DanfseQueue } from '../src/danfse/queue';
 import type { ErrorReporter } from '../src/observability/errors';
+import type { SefinApiFlags } from '../src/flags/sefinApiFlags';
 import type { ExchangeRateSource } from '../src/exchange/ptax';
 import { eq } from 'drizzle-orm';
 import { buildApp } from '../src/app';
@@ -55,6 +56,8 @@ export async function createTestApp(
     mailId?: (message: MailMessage) => string | undefined;
     policyNotice?: PolicyNotice | null;
     unsuppress?: Unsuppress;
+    // The Sefin API flag per account; without it every invoice goes to v1, as with no PostHog key.
+    sefinApiFlags?: SefinApiFlags;
   } = {},
 ): Promise<TestApp> {
   const fake = await startFakeNacional();
@@ -105,6 +108,7 @@ export async function createTestApp(
     ...(options.errorReporter ? { errorReporter: options.errorReporter } : {}),
     ...(options.cnpjDispatcher ? { cnpjDispatcher: options.cnpjDispatcher } : {}),
     ...(options.unsuppress ? { unsuppress: options.unsuppress } : {}),
+    ...(options.sefinApiFlags ? { sefinApiFlags: options.sefinApiFlags } : {}),
     // A fixed PTAX of 5.0000 unless a test brings its own; the real one is a network call.
     exchangeRate:
       options.exchangeRate ??

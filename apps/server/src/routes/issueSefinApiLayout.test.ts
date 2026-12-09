@@ -3,28 +3,29 @@ import { validateAgainstXsd } from '../../../../packages/provider-nacional/test/
 import { withTemplate } from '../../test/issueSetup';
 import { COMPETENCE, withNewInvoiceSetup, xmlOf } from '../../test/newInvoiceSetup';
 import { createTestApp, type TestApp } from '../../test/testApp';
+import { fixedSefinApiFlags } from '../flags/sefinApiFlags';
 
-// The whole path from NFSE_NT009_V101 to the stored DPS; NFSE_NT009_FROM fixes the switch, not the clock.
-const PAST = '2026-10-01T00:00:00-03:00';
+// The whole path from the Sefin API of the flag to the stored DPS, for a production emitter.
 let t: TestApp;
 afterEach(() => t.close());
 
 const dpsOf = (nfse: string) => nfse.match(/<DPS [\s\S]*<\/DPS>/)?.[0] ?? '';
 
-function expectRelease2(nfse: string) {
+function expectLayout102(nfse: string) {
   const dps = dpsOf(nfse);
-  expect(validateAgainstXsd(dps, 'DPS_v1.01.xsd', 'nt009v101').errors).toEqual([]);
+  expect(dps).toMatch(/^<DPS [^>]*versao="1\.02"/);
+  expect(validateAgainstXsd(dps, 'DPS_v1.02.xsd', 'nt009v102').errors).toEqual([]);
   expect(dps).toMatch(/<\/toma><indDest>0<\/indDest><serv>/);
   expect(dps.match(/<indDest>/g)).toHaveLength(1);
 }
 
-// Skipped until Tasks 5 and 8 wire the API choice: the issuer picks its layout by API now, not by flag or date.
-describe.skip('with NFSE_NT009_V101=true', () => {
+describe('with the flag at v2', () => {
   const start = async () => {
-    t = await createTestApp({ env: { NFSE_NT009_V101: 'true', NFSE_NT009_FROM: PAST } });
+    // v2 for obra too: the obra gate is the flag reader's job, not the layout's.
+    t = await createTestApp({ sefinApiFlags: fixedSefinApiFlags('v2') });
   };
 
-  test('a new Brazil invoice is issued in the v1.01 layout', async () => {
+  test('a new Brazil invoice is issued in layout 1.02', async () => {
     await start();
     const s = await withNewInvoiceSetup(t);
     const response = await s.call('POST', '/invoices/new', {
@@ -35,10 +36,10 @@ describe.skip('with NFSE_NT009_V101=true', () => {
       serviceCents: 123400,
     });
     expect(response.statusCode).toBe(201);
-    expectRelease2(xmlOf(t, s.a, response.json<{ id: string }>().id));
+    expectLayout102(xmlOf(t, s.a, response.json<{ id: string }>().id));
   });
 
-  test('a new export invoice is issued in the v1.01 layout, without vServMoeda', async () => {
+  test('a new export invoice is issued in layout 1.02, without vServMoeda', async () => {
     await start();
     const s = await withNewInvoiceSetup(t);
     const response = await s.call('POST', '/invoices/new', {
@@ -52,11 +53,11 @@ describe.skip('with NFSE_NT009_V101=true', () => {
     });
     expect(response.statusCode).toBe(201);
     const nfse = xmlOf(t, s.a, response.json<{ id: string }>().id);
-    expectRelease2(nfse);
+    expectLayout102(nfse);
     expect(nfse).not.toContain('vServMoeda');
   });
 
-  test('the copy draft of a v1.01 export keeps its foreign amount', async () => {
+  test('the copy draft of a 1.02 export keeps its foreign amount', async () => {
     await start();
     const s = await withNewInvoiceSetup(t);
     const issued = await s.call('POST', '/invoices/new', {
@@ -88,11 +89,11 @@ describe.skip('with NFSE_NT009_V101=true', () => {
     });
     expect(response.statusCode).toBe(201);
     const nfse = xmlOf(t, s.a, response.json<{ id: string }>().id);
-    expectRelease2(nfse);
+    expectLayout102(nfse);
     expect(nfse).toContain('<obra>');
   });
 
-  test('a copy of an invoice issued before the switch is issued in the v1.01 layout, then cancelled', async () => {
+  test('a copy of a 1.01 invoice is issued in layout 1.02, then cancelled', async () => {
     await start();
     const { a, headers, templateInvoiceId } = await withTemplate(t);
     const issued = await t.app.inject({
@@ -109,7 +110,7 @@ describe.skip('with NFSE_NT009_V101=true', () => {
     expect(issued.json()).toMatchObject({ status: 'issued' });
     const { id } = issued.json<{ id: string }>();
     const nfse = xmlOf(t, a, id);
-    expect(validateAgainstXsd(dpsOf(nfse), 'DPS_v1.01.xsd', 'nt009v101').errors).toEqual([]);
+    expect(validateAgainstXsd(dpsOf(nfse), 'DPS_v1.02.xsd', 'nt009v102').errors).toEqual([]);
     expect(nfse).not.toContain('vServMoeda');
 
     const cancelled = await t.app.inject({
@@ -122,25 +123,8 @@ describe.skip('with NFSE_NT009_V101=true', () => {
   });
 });
 
-test.skip('without the flag the server keeps the release 1 layout', async () => {
-  t = await createTestApp({ env: { NFSE_NT009_FROM: PAST } });
-  const s = await withNewInvoiceSetup(t);
-  const response = await s.call('POST', '/invoices/new', {
-    emitterId: s.emitterId,
-    customerId: s.brazilId,
-    serviceId: s.serviceId,
-    competence: COMPETENCE,
-    serviceCents: 123400,
-  });
-  const dps = dpsOf(xmlOf(t, s.a, response.json<{ id: string }>().id));
-  expect(dps).toMatch(/<IBSCBS><indFinal>0<\/indFinal><indDest>0<\/indDest>/);
-  expect(validateAgainstXsd(dps, 'DPS_v1.01.xsd', 'nt009').errors).toEqual([]);
-});
-
-test('before the NT 009 date the server sends NT 004, flag or not', async () => {
-  t = await createTestApp({
-    env: { NFSE_NT009_V101: 'true', NFSE_NT009_FROM: '2099-01-01T00:00:00-03:00' },
-  });
+test('with the flag at v1, a production emitter sends NT 004', async () => {
+  t = await createTestApp({ sefinApiFlags: fixedSefinApiFlags('v1') });
   const s = await withNewInvoiceSetup(t);
   const response = await s.call('POST', '/invoices/new', {
     emitterId: s.emitterId,

@@ -39,10 +39,6 @@ export interface Config {
   // The release is the deployed commit (RELEASE, or the tag of IMAGE), so an error points at it.
   sentry: { serverDsn: string | null; webDsn: string | null; release: string | null };
   nacionalUrls?: NacionalUrls;
-  // NFSE_NT009_V101: the NT 009 v1.01 DPS layout (release 2), off until the Sefin runs it.
-  nt009V101: boolean;
-  // NFSE_NT009_FROM: replaces the production date of NT 009 when the Sefin moves it; null keeps layout.ts.
-  nt009From: Date | null;
   // Where a bug report goes; each channel is off while its variables are unset.
   bugs: BugChannels;
   // The DANFSe PDF queue; null while REDIS_URL is unset, and the download then draws on demand.
@@ -168,23 +164,6 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     problems.push('LIFECYCLE_START_AT must be a date as YYYY-MM-DD');
   }
 
-  const nt009V101 = env.NFSE_NT009_V101 ?? 'false';
-  if (nt009V101 !== 'true' && nt009V101 !== 'false') {
-    problems.push('NFSE_NT009_V101 must be true or false');
-  }
-
-  const nt009FromText = env.NFSE_NT009_FROM?.trim() || null;
-  // An offset is required: a bare date would be read as UTC, three hours off Brasília.
-  const nt009From =
-    nt009FromText && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?[+-]\d{2}:\d{2}$/.test(nt009FromText)
-      ? new Date(nt009FromText)
-      : null;
-  if (nt009FromText && (!nt009From || Number.isNaN(nt009From.getTime()))) {
-    problems.push(
-      'NFSE_NT009_FROM must be a date and time with offset, as 2026-12-07T00:00:00-03:00',
-    );
-  }
-
   const trustCloudflareIp = env.TRUST_CLOUDFLARE_IP ?? 'false';
   if (trustCloudflareIp !== 'true' && trustCloudflareIp !== 'false') {
     problems.push('TRUST_CLOUDFLARE_IP must be true or false');
@@ -291,8 +270,6 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
         : { siteKey: turnstile[0], secretKey: turnstile[1] },
     signup: { open: signupOpen === 'true', limitPerIpPerDay },
     trustCloudflareIp: trustCloudflareIp === 'true',
-    nt009V101: nt009V101 === 'true',
-    nt009From,
     trustedProxyHost,
     metricsPort: metricsPort === 0 ? null : metricsPort,
     metricsAllowHost,
