@@ -261,8 +261,11 @@ export async function startFakeNacional(
     const url = new URL(request.url ?? '/', 'http://127.0.0.1');
     const body = await readBody(request);
     if (request.method === 'POST' && url.pathname === '/__fake/next') {
-      const { route, ...outcome } = JSON.parse(body) as { route: FakeRoute } & FakeOutcome;
-      fake.next(route, outcome as FakeOutcome);
+      const { route, base, ...outcome } = JSON.parse(body) as {
+        route: FakeRoute;
+        base?: 'v1' | 'v2';
+      } & FakeOutcome;
+      fake.next(route, outcome as FakeOutcome, base ? { base } : undefined);
       return send(response, { status: 204, body: null });
     }
     if (request.method === 'POST' && url.pathname === '/__fake/reset') {

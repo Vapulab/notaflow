@@ -207,6 +207,28 @@ tests:
             exp_annotations: { summary: 'NotaFlow: the certificate of emitter e1 expires in 29d 0h 0m 0s' }
 
   - interval: 1m
+    input_series:
+      - series: 'feature_flag_fallback_total{job="notaflow"}'
+        values: '0+1x12'
+      - series: 'feature_flag_fallback_total{job="other"}'
+        values: '5x12'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: FeatureFlagFallback
+        exp_alerts:
+          - exp_labels: { severity: warning, service: notaflow, module: flags }
+            exp_annotations: { summary: 'NotaFlow: the Sefin API flag answered v1 on a fallback in the last 10 minutes; check the PostHog key and the flag rules' }
+
+  - interval: 1m
+    input_series:
+      - series: 'feature_flag_fallback_total{job="notaflow"}'
+        values: '5x12'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: FeatureFlagFallback
+        exp_alerts: []
+
+  - interval: 1m
     alert_rule_test:
       # Always firing: Alertmanager sends it to Healthchecks.io every minute, and silence there means the VPS is down.
       - eval_time: 1m

@@ -41,6 +41,7 @@ flowchart TB
   resend -- "Reports bounces [HTTPS webhook]" --> server
   server -- "Login, captcha, lookups [HTTPS]" --> others
   web -. "Events [HTTPS]" .-> posthog
+  server -. "Sefin API flag rules [HTTPS]" .-> posthog
   pages -. "Page views [HTTPS]" .-> posthog
   server -. "5xx errors [HTTPS]" .-> sentry
   web -. "Uncaught errors [HTTPS]" .-> sentry

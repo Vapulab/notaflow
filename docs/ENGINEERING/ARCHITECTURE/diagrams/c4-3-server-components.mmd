@@ -21,6 +21,7 @@ flowchart TB
     errors["<b>Error reporter</b><br/><i>[Component: observability/errors, @sentry/node]</i><br/>Reports each 5xx with its module; removes e-mails, documents, cookies, headers, and queries first."]
     bugs["<b>Bug reports</b><br/><i>[Component: bugs/*]</i><br/>Stores each report, masks personal data for the public issue, retries GitHub, Notion, and Discord after 1, 5, 30, 120 minutes; the issues webhook resolves a report. Screenshots go to R2 and are deleted 30 days after the fix."]
     reports["<b>Invoice reports</b><br/><i>[Component: routes/reports, reports/ReportRunner, packages/invoice-report, worker threads]</i><br/>Draws the report PDF of one emitter and period in a worker thread, keeps it 1 year in R2."]
+    flags["<b>Sefin API flag</b><br/><i>[Component: flags/sefinApiFlags, posthog-node]</i><br/>Polls the flag rules every 30 seconds and decides v1 or v2 per account, locally. Any failure means v1."]
     resendhook["<b>Resend webhook</b><br/><i>[Component: mail/resendWebhook]</i><br/>Marks bounces and complaints"]
     audit["<b>Audit log</b><br/><i>[Component: repos/AuditLog]</i><br/>Append-only: who, what, when, IP, browser, request id."]
   end
@@ -31,6 +32,7 @@ flowchart TB
   lookups["<b>Public lookups</b><br/><i>[External systems]</i>"]
   sentry["<b>Sentry</b><br/><i>[External system]</i>"]
   bugtools["<b>GitHub, Discord, Notion</b><br/><i>[External systems]</i>"]
+  posthog["<b>PostHog</b><br/><i>[External system]</i>"]
   r2["<b>Cloudflare R2</b><br/><i>[External system]</i><br/>Bug screenshots bucket and report PDFs."]
 
   web -- "JSON [HTTPS]" --> authhook
@@ -43,6 +45,8 @@ flowchart TB
   issue -- "Loads the certificate" --> vault
   sync -- "Loads the certificate" --> vault
   issue -- "Builds, signs, and sends" --> provider
+  issue -- "Asks the API of a new invoice" --> flags
+  flags -- "Flag rules [HTTPS]" --> posthog
   sync -- "Fetches documents" --> provider
   provider -- "[HTTPS, mTLS]" --> nacional
   onboarding -- "CNPJ, CEP [HTTPS]" --> lookups
@@ -87,6 +91,6 @@ flowchart TB
   classDef component fill:#85bbf0,stroke:#5d82a8,color:#0b2540
   classDef external fill:#8a8a8a,stroke:#6b6b6b,color:#fff
   class web,db container
-  class authhook,betterauth,routes,onboarding,issue,sync,vault,provider,danfse,publiclink,repos,outbox,resendhook,audit,metrics,errors,lifecycle,bugs,reports component
-  class nacional,resend,lookups,sentry,bugtools,r2 external
+  class authhook,betterauth,routes,onboarding,issue,sync,vault,provider,danfse,publiclink,repos,outbox,resendhook,audit,flags,metrics,errors,lifecycle,bugs,reports component
+  class nacional,resend,lookups,sentry,bugtools,r2,posthog external
   style boundary fill:#f5f8fc,stroke:#438dd5,stroke-dasharray:6 4,color:#0b4884

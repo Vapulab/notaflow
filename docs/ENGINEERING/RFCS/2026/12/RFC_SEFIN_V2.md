@@ -1,6 +1,6 @@
 # RFC: Sefin v2 Endpoint and Layout 1.02
 
-**Status:** Draft (2026-12-09).
+**Status:** Implemented on feat/sefin-v2 (2026-12-09).
 **Date:** 2026-12-09
 **Owner:** Lincoln Santos (Vapulab)
 

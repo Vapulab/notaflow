@@ -24,6 +24,15 @@ The server writes pino JSON to stdout. Alloy sends it to Loki (14 days), and Doc
 
 The log keeps the operational fields: method, route path, status, duration, request id, module, account id, invoice id, and error codes.
 
+## Lines of the Sefin API flag
+
+| Line | Fields | Level |
+| --- | --- | --- |
+| `invoice issue`, `invoice cancel`, `invoice reconcile` | `invoiceId`, `status`, `sefinApi` (`v1` or `v2`) | info |
+| `flag rules poll failed` | `module: 'flags'`, `status` (the HTTP status of the PostHog answer, or `null`) | warn |
+
+No line keeps the PostHog key, the flag rules, or an SDK error text: the poll handler passes only the status. A flag read never logs, because the account id is the only thing PostHog receives.
+
 ## Where the rules run
 
 | Output | Wiring |

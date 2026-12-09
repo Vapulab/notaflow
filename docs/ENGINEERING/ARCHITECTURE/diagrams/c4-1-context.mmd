@@ -27,6 +27,7 @@ flowchart TB
   notaflow -- "Bug screenshots: put, get, delete [HTTPS, S3 API]" --> r2
   notaflow -- "Looks up CNPJ, CEP, PTAX, breached passwords [HTTPS]" --> lookups
   owner -. "Page views and product events [HTTPS]" .-> posthog
+  notaflow -. "Reads flag rules [HTTPS]" .-> posthog
   notaflow -. "Error reports [HTTPS]" .-> sentry
   resend -. "Delivers e-mail" .-> owner
   resend -- "Reports bounces [HTTPS webhook]" --> notaflow
