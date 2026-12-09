@@ -42,6 +42,7 @@ export class Metrics {
   private readonly invoicesIssued: Counter<'result'>;
   private readonly invoicesCancelled: Counter<'result'>;
   private readonly danfseOnDemandTotal: Counter;
+  private readonly featureFlagFallbackTotal: Counter;
   private readonly danfseLinkViewsTotal: Counter;
   private readonly danfseJobs: Counter<'result'>;
   private readonly danfseRenderSeconds: Histogram;
@@ -86,6 +87,11 @@ export class Metrics {
     this.danfseOnDemandTotal = new Counter({
       name: 'danfse_on_demand_total',
       help: 'DANFSe downloads drawn on demand, not served from R2',
+      registers,
+    });
+    this.featureFlagFallbackTotal = new Counter({
+      name: 'feature_flag_fallback_total',
+      help: 'Sefin API flag reads answered v1 because the flag was not loaded or the SDK failed',
       registers,
     });
     this.danfseLinkViewsTotal = new Counter({
@@ -321,6 +327,10 @@ export class Metrics {
 
   cancel(result: string): void {
     this.invoicesCancelled.inc({ result });
+  }
+
+  flagFallback(): void {
+    this.featureFlagFallbackTotal.inc();
   }
 
   danfseOnDemand(): void {

@@ -25,7 +25,7 @@ export interface Config {
   turnstile: { siteKey: string; secretKey: string } | null;
   signup: { open: boolean; limitPerIpPerDay: number };
   // The project key is public by design: the browser sends it with every event.
-  posthog: { token: string; host: string } | null;
+  posthog: { token: string; host: string; featureFlagsKey: string | null } | null;
   // Only behind the Cloudflare tunnel: then cf-connecting-ip is the real client IP.
   trustCloudflareIp: boolean;
   // The tunnel container's name; set, only that peer may send cf-connecting-ip, not every private address.
@@ -298,7 +298,11 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       release: env.RELEASE || (/:([^:/@]+)$/.exec(env.IMAGE ?? '')?.[1] ?? null),
     },
     posthog: env.POSTHOG_TOKEN
-      ? { token: env.POSTHOG_TOKEN, host: env.POSTHOG_HOST || 'https://us.i.posthog.com' }
+      ? {
+          token: env.POSTHOG_TOKEN,
+          host: env.POSTHOG_HOST || 'https://us.i.posthog.com',
+          featureFlagsKey: env.POSTHOG_FEATURE_FLAGS_KEY || null,
+        }
       : null,
     bugs: {
       github: Array.isArray(github) ? { token: github[0], repo: github[1] } : null,

@@ -224,11 +224,16 @@ test('PostHog is on only with a token, at the US host unless told otherwise', ()
   expect(loadConfig({ ...base, POSTHOG_TOKEN: 'phc_test' }).posthog).toEqual({
     token: 'phc_test',
     host: 'https://us.i.posthog.com',
+    featureFlagsKey: null,
   });
   expect(
     loadConfig({ ...base, POSTHOG_TOKEN: 'phc_test', POSTHOG_HOST: 'https://eu.i.posthog.com' })
       .posthog,
-  ).toEqual({ token: 'phc_test', host: 'https://eu.i.posthog.com' });
+  ).toEqual({ token: 'phc_test', host: 'https://eu.i.posthog.com', featureFlagsKey: null });
+  expect(
+    loadConfig({ ...base, POSTHOG_TOKEN: 'phc_test', POSTHOG_FEATURE_FLAGS_KEY: 'phs_x' }).posthog
+      ?.featureFlagsKey,
+  ).toBe('phs_x');
 });
 
 test('the metrics listener is on port 9464 unless told otherwise; 0 turns it off', () => {

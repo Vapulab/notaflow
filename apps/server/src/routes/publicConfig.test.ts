@@ -33,3 +33,14 @@ test('without a browser DSN the browser reports no errors', async () => {
   const response = await t.app.inject({ method: 'GET', url: '/api/public/config' });
   expect(response.json()).toMatchObject({ sentry: null });
 });
+
+test('the public configuration never gives the flags key', async () => {
+  t = await createTestApp({
+    env: { POSTHOG_TOKEN: 'phc_public_key', POSTHOG_FEATURE_FLAGS_KEY: 'phs_secret_key' },
+  });
+  const response = await t.app.inject({ method: 'GET', url: '/api/public/config' });
+  expect(response.body).not.toContain('phs_secret_key');
+  expect(response.json()).toMatchObject({
+    posthog: { token: 'phc_public_key', host: 'https://us.i.posthog.com' },
+  });
+});
