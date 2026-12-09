@@ -34,12 +34,7 @@ export function nacionalProviderFactory(urls?: NacionalUrls): ProviderFactory {
     );
 }
 
-export function nacionalIssuerFactory(
-  urls?: NacionalUrls,
-  timeoutMs?: number,
-  nt009V101 = false,
-  nt009From?: Date,
-): IssuerFactory {
+export function nacionalIssuerFactory(urls?: NacionalUrls, timeoutMs?: number): IssuerFactory {
   return ({ environment, certificate }) =>
     new NacionalIssuer({
       client: new NacionalClient({
@@ -51,7 +46,5 @@ export function nacionalIssuerFactory(
       certificate,
       environment,
       appVersion: 'notaflow-1b',
-      nt009V101,
-      ...(nt009From ? { nt009From } : {}),
     });
 }

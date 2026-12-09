@@ -1,7 +1,10 @@
-import { NFSE_NAMESPACE, SCHEMA_VERSION } from '../dps/buildDpsXml';
+import { NFSE_NAMESPACE } from '../dps/buildDpsXml';
 import type { Environment } from '../dps/types';
 import { escapeXml } from '../xml/escapeXml';
 import { formatBrasiliaDateTime } from '../xml/formatters';
+
+// Task 4 makes the version depend on the API.
+const SCHEMA_VERSION = '1.01';
 
 export type CancelReason = '1' | '2' | '9';
 

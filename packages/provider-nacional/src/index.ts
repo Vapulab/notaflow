@@ -1,5 +1,6 @@
 export { buildDpsId } from './dps/buildDpsId';
-export { buildDpsXml, NFSE_NAMESPACE, SCHEMA_VERSION } from './dps/buildDpsXml';
+export { buildDpsXml, buildDpsXmlForLayout, NFSE_NAMESPACE } from './dps/buildDpsXml';
+export { schemaVersion } from './dps/layout';
 export type { Address, DpsInput, Environment, ForeignAddress, ForeignTrade } from './dps/types';
 export { escapeXml } from './xml/escapeXml';
 export {

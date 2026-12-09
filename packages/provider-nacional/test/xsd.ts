@@ -7,6 +7,7 @@ const SCHEMAS: Record<DpsLayout, string> = {
   nt004: fileURLToPath(new URL('../schemas/', import.meta.url)),
   nt009: fileURLToPath(new URL('../schemas/nt009/', import.meta.url)),
   nt009v101: fileURLToPath(new URL('../schemas/nt009v101/', import.meta.url)),
+  nt009v102: fileURLToPath(new URL('../schemas/nt009v102/', import.meta.url)),
 };
 
 export function validateAgainstXsd(

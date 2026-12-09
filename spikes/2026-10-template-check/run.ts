@@ -53,6 +53,7 @@ for (const row of rows) {
   const rebuilt = infDps(
     buildDpsXml({
       ...rest,
+      sefinApi: 'v1',
       environment: leaf(source, 'tpAmb') === '1' ? 'producao' : 'producao_restrita',
       issuedAt: new Date(leaf(source, 'dhEmi')),
       appVersion: leaf(source, 'verAplic'),

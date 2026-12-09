@@ -9,11 +9,11 @@ import anexo8 from '../rules/anexo8.json';
 import { ibsCbsDefaults } from '../rules/ibsCbsDefaults';
 import { applyTemplate } from '../template/applyTemplate';
 import { readTemplate } from '../template/readTemplate';
-import { buildDpsXml } from './buildDpsXml';
+import { buildDpsXml, buildDpsXmlForLayout } from './buildDpsXml';
 import { dpsLayout } from './layout';
 import type { DpsInput } from './types';
 
-// The release 2 suite: what production sends from the NT 009 date (2026-12-07) with NFSE_NT009_V101=true.
+// The NT 009 v1.01 suite: what produção restrita sends with the v1 API.
 const switchDay = new Date('2026-12-07T15:00:00Z');
 
 const group: NonNullable<DpsInput['ibsCbs']> = {
@@ -26,10 +26,10 @@ const group: NonNullable<DpsInput['ibsCbs']> = {
 };
 
 const domestic: DpsInput = {
-  environment: 'producao',
+  environment: 'producao_restrita',
+  sefinApi: 'v1',
   issuedAt: switchDay,
   appVersion: 'notaflow-test',
-  nt009V101: true,
   series: '900',
   number: 1,
   competence: '2026-12-07',
@@ -113,13 +113,12 @@ function expectRelease2(xml: string) {
   expect(xml).not.toContain('vServMoeda');
 }
 
-test('production on the switch day with the flag picks the v1.01 layout', () => {
-  expect(dpsLayout('producao', switchDay, true)).toBe('nt009v101');
-  expect(dpsLayout('producao', switchDay, false)).toBe('nt009');
+test('produção restrita with the v1 API picks the v1.01 layout', () => {
+  expect(dpsLayout(domestic.environment, domestic.sefinApi)).toBe('nt009v101');
 });
 
 test('a release 1 DPS fails the release 2 XSD on indDest', () => {
-  const { xml } = buildDpsXml({ ...domestic, nt009V101: false });
+  const { xml } = buildDpsXmlForLayout(domestic, 'nt009');
   const { valid, errors } = validateAgainstXsd(xml, 'DPS_v1.01.xsd', 'nt009v101');
   expect(valid).toBe(false);
   expect(errors.join('\n')).toContain('indDest');
@@ -199,7 +198,6 @@ describe('every DPS shape validates against the release 2 XSD', () => {
         district: 'Centro',
       }),
     ],
-    ['produção restrita', { ...domestic, environment: 'producao_restrita' }],
   ];
 
   test.each(cases)('%s', (_name, input) => {
@@ -227,7 +225,8 @@ test('every Anexo VIII default and the fallback validate', { timeout: 60_000 }, 
 
 describe('a copy of an invoice issued before the switch', () => {
   const request = {
-    environment: 'producao' as const,
+    environment: 'producao_restrita' as const,
+    sefinApi: 'v1' as const,
     appVersion: 'notaflow-test',
     series: '900',
     number: 77,
@@ -240,7 +239,7 @@ describe('a copy of an invoice issued before the switch', () => {
   test.each(['NFSE_DOMESTIC.xml', 'NFSE_EXPORT.xml', 'NFSE_EXPORT_FULL.xml'])('%s', (name) => {
     const xml = readFixture(name);
     const input = applyTemplate(readTemplate(xml), { ...request, source: { kind: 'stored', xml } });
-    expectRelease2(buildDpsXml({ ...input, nt009V101: true }).xml);
+    expectRelease2(buildDpsXml(input).xml);
   });
 });
 
@@ -250,6 +249,7 @@ test('a v1.01 NFS-e reads back as a template that builds the same DPS', () => {
   const stored = nfse.replace(/<DPS [\s\S]*<\/DPS>/, first);
   const input = applyTemplate(readTemplate(stored), {
     environment: domestic.environment,
+    sefinApi: domestic.sefinApi,
     appVersion: domestic.appVersion,
     series: domestic.series,
     number: domestic.number,
@@ -258,7 +258,7 @@ test('a v1.01 NFS-e reads back as a template that builds the same DPS', () => {
     serviceCents: domestic.amounts.serviceCents,
     source: { kind: 'stored', xml: stored },
   });
-  expect(buildDpsXml({ ...input, nt009V101: true }).xml).toBe(first);
+  expect(buildDpsXml(input).xml).toBe(first);
 });
 
 test('a signed v1.01 DPS validates', async () => {

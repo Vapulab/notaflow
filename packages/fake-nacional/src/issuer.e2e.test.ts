@@ -54,7 +54,8 @@ test('issues a copy of the template with the new amounts and description', async
     service: { nationalTaxCode: '010701', description: 'Serviços de outubro' },
     customer: { document: { type: 'NIF', value: '00-0000000' } },
   });
-  expect(outcome.invoice.xml).toContain('<vServMoeda>1234.00</vServMoeda>');
+  // Produção restrita with the v1 API builds NT 009 v1.01, which has no vServMoeda.
+  expect(outcome.invoice.xml).not.toContain('vServMoeda');
   expect(outcome.invoice.xml).toContain('<cClassTrib>410027</cClassTrib>');
   // The template declares 02 (ACC, public administration); a copy declares none (01).
   expect(outcome.invoice.xml).toContain('<mecAFComexP>01</mecAFComexP>');

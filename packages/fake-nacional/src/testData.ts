@@ -2,6 +2,7 @@ import type { DpsInput } from '@notaflow/provider-nacional';
 
 export const dpsInput: DpsInput = {
   environment: 'producao_restrita',
+  sefinApi: 'v1',
   issuedAt: new Date('2026-10-08T18:00:00Z'),
   appVersion: 'notaflow-test',
   series: '900',

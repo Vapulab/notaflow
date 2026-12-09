@@ -29,6 +29,7 @@ function dps(description: string, serviceCents = 1000): DpsInput {
   const issuedAt = new Date(Date.now() - 60_000);
   return {
     environment: 'producao_restrita',
+    sefinApi: 'v1',
     issuedAt,
     appVersion,
     series: env('NOTAFLOW_DPS_SERIES'),

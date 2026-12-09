@@ -8,6 +8,7 @@ import type {
   NewInvoiceInput,
   ProviderEvent,
   ProviderInvoice,
+  SefinApi,
 } from '@notaflow/core';
 import { NodeSigner } from '@notaflow/signer-node';
 import { buildDpsId } from './dps/buildDpsId';
@@ -30,8 +31,7 @@ export class NacionalIssuer implements InvoiceIssuer {
       certificate: CertificateMaterial;
       environment: Environment;
       appVersion: string;
-      nt009V101?: boolean;
-      nt009From?: Date;
+      sefinApi?: SefinApi;
     },
   ) {}
 
@@ -57,12 +57,9 @@ export class NacionalIssuer implements InvoiceIssuer {
         ...request,
         environment: this.deps.environment,
         appVersion: this.deps.appVersion,
+        sefinApi: this.deps.sefinApi ?? 'v1',
       });
-      const dps = buildDpsXml({
-        ...input,
-        ...(this.deps.nt009V101 ? { nt009V101: true } : {}),
-        ...(this.deps.nt009From ? { nt009From: this.deps.nt009From } : {}),
-      });
+      const dps = buildDpsXml(input);
       id = dps.id;
       signed = await this.signer.sign({
         xml: dps.xml,
