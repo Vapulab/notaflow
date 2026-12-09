@@ -125,6 +125,7 @@ export async function cancelOnFake(
     accessKey,
     reason: '1',
     justification: 'Teste de cancelamento no fake',
+    sefinApi: 'v1',
   });
   const result = await clientFor(fake).registerEvent(accessKey, xml);
   if (result.kind !== 'registered') throw new Error('fake did not cancel');

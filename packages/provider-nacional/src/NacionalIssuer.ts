@@ -106,6 +106,7 @@ export class NacionalIssuer implements InvoiceIssuer {
       accessKey,
       reason,
       justification,
+      sefinApi: this.deps.sefinApi ?? 'v1',
     });
     const signed = await this.signer.sign({
       xml,

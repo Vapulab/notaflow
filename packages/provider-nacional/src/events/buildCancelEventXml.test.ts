@@ -12,6 +12,7 @@ const base: CancelEventInput = {
   accessKey,
   reason: '1',
   justification: 'Valor informado com erro na emissão',
+  sefinApi: 'v1',
 };
 
 test('builds a pedRegEvento that validates against the XSD', () => {
@@ -60,4 +61,17 @@ test.each([
   ],
 ])('rejects %s', (_label, override) => {
   expect(() => buildCancelEventXml({ ...base, ...override })).toThrow(RangeError);
+});
+
+test.each([
+  ['an old-format key', accessKey],
+  ['a new-format key', newFormatKey()],
+])('builds a 1.02 cancel event for v2 with %s', (_label, key) => {
+  const { xml } = buildCancelEventXml({ ...base, accessKey: key, sefinApi: 'v2' });
+  expect(xml).toContain('versao="1.02"');
+  expect(validateAgainstXsd(xml, 'pedRegEvento_v1.02.xsd', 'nt009v102').errors).toEqual([]);
+});
+
+test('keeps versao 1.01 for v1', () => {
+  expect(buildCancelEventXml(base).xml).toContain('versao="1.01"');
 });

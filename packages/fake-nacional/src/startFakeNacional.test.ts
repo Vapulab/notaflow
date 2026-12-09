@@ -107,6 +107,7 @@ function cancelXml(accessKey: string): string {
     accessKey,
     reason: '1',
     justification: 'Teste de cancelamento no fake',
+    sefinApi: 'v1',
   }).xml;
 }
 

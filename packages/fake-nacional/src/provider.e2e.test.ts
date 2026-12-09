@@ -79,6 +79,7 @@ test('a cancellation arrives as an event after the invoice', async () => {
       accessKey,
       reason: '1',
       justification: 'Teste de cancelamento no fake',
+      sefinApi: 'v1',
     }).xml,
     elementName: 'infPedReg',
     certificate,

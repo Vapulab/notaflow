@@ -281,6 +281,7 @@ test('the cancel event validates against the release 2 XSD', () => {
     accessKey: '41137002212345678000195000000000000126120000000010',
     reason: '1',
     justification: 'Valor informado com erro na emissão',
+    sefinApi: 'v1',
   });
   expect(validateAgainstXsd(xml, 'pedRegEvento_v1.01.xsd', 'nt009v101').errors).toEqual([]);
 });

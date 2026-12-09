@@ -1,10 +1,8 @@
+import type { SefinApi } from '@notaflow/core';
 import { NFSE_NAMESPACE } from '../dps/buildDpsXml';
 import type { Environment } from '../dps/types';
 import { escapeXml } from '../xml/escapeXml';
 import { formatBrasiliaDateTime } from '../xml/formatters';
-
-// Task 4 makes the version depend on the API.
-const SCHEMA_VERSION = '1.01';
 
 export type CancelReason = '1' | '2' | '9';
 
@@ -16,6 +14,7 @@ export interface CancelEventInput {
   accessKey: string; // 50 characters, TSChaveNFSe
   reason: CancelReason;
   justification: string;
+  sefinApi: SefinApi; // the v2 API takes only layout 1.02
 }
 
 const CANCEL_EVENT_CODE = '101101';
@@ -34,7 +33,7 @@ export function buildCancelEventXml(input: CancelEventInput): { id: string; xml:
 
   const id = `PRE${input.accessKey}${CANCEL_EVENT_CODE}`;
   const xml =
-    `<pedRegEvento xmlns="${NFSE_NAMESPACE}" versao="${SCHEMA_VERSION}">` +
+    `<pedRegEvento xmlns="${NFSE_NAMESPACE}" versao="${input.sefinApi === 'v2' ? '1.02' : '1.01'}">` +
     `<infPedReg Id="${id}">` +
     `<tpAmb>${input.environment === 'producao' ? '1' : '2'}</tpAmb>` +
     `<verAplic>${escapeXml(input.appVersion)}</verAplic>` +
