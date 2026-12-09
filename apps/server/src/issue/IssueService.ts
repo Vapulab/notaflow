@@ -196,6 +196,7 @@ export class IssueService {
         environment: emitter.environment,
         templateOf: input.templateInvoiceId,
         ...(idempotencyKey ? { idempotencyKey } : {}),
+        sefinApi: 'v1',
       });
       this.audit.record({
         userEmail: actor,
@@ -404,6 +405,7 @@ export class IssueService {
         templateOf: null,
         issueTemplate: template,
         ...(idempotencyKey ? { idempotencyKey } : {}),
+        sefinApi: 'v1',
       });
       this.audit.record({
         userEmail: actor,

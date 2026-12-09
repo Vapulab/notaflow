@@ -224,6 +224,7 @@ test('an invoice with no XML answers 404 not_found', async () => {
     serviceCode: '010101',
     environment: 'producao_restrita',
     templateOf: null,
+    sefinApi: 'v1' as const,
   });
   invoices.markRejected(a, id, [{ code: 'E0001', message: 'rejected' }]);
   const response = await danfseOf(a.accountId, id);

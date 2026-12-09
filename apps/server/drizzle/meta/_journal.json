@@ -218,6 +218,13 @@
       "when": 1794255156951,
       "tag": "0030_password_removed",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "6",
+      "when": 1796844456750,
+      "tag": "0031_invoice_sefin_api",
+      "breakpoints": true
     }
   ]
 }
