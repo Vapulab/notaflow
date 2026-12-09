@@ -219,6 +219,12 @@ test('production needs an https APP_ORIGIN, so the session cookie is Secure', ()
   ).toEqual([]);
 });
 
+test('a project token is refused as the PostHog flags key', () => {
+  expect(
+    problemsOf({ ...base, POSTHOG_TOKEN: 'phc_a', POSTHOG_FEATURE_FLAGS_KEY: 'phc_a' }),
+  ).toContain('POSTHOG_FEATURE_FLAGS_KEY must be a secret key (phs_), not a project token (phc_)');
+});
+
 test('PostHog is on only with a token, at the US host unless told otherwise', () => {
   expect(loadConfig(base).posthog).toBeNull();
   expect(loadConfig({ ...base, POSTHOG_TOKEN: 'phc_test' }).posthog).toEqual({

@@ -21,6 +21,8 @@ export interface FlagClient {
       personProperties: Record<string, string>;
     },
   ): Promise<boolean | string | undefined>;
+  // The SDK fetches missing rules on every read, so a read waits for the network unless this is true.
+  isLocalEvaluationReady(): boolean;
   on(event: 'error', listener: (error: unknown) => void): unknown;
   shutdown(): Promise<void>;
 }
@@ -41,6 +43,7 @@ export function posthogSefinApiFlags(
   posthog: { token: string; host: string; featureFlagsKey: string },
   onFallback: () => void,
   create: FlagClientFactory = createPostHog,
+  onPollError: (status: number | null) => void = () => undefined,
 ): SefinApiFlags {
   const client = create(posthog.token, {
     host: posthog.host,
@@ -48,8 +51,11 @@ export function posthogSefinApiFlags(
     featureFlagsPollingInterval: 30_000,
     disableGeoip: true,
   });
-  // A failed poll must not log: the SDK error text can carry the request.
-  client.on('error', () => undefined);
+  // Only the HTTP status goes out: the SDK error text can carry the request.
+  client.on('error', (error) => {
+    const status = (error as { status?: unknown } | null)?.status;
+    onPollError(typeof status === 'number' ? status : null);
+  });
 
   // `true` is the only enabled value; `undefined` means no loaded rule, so v1 and a fallback.
   async function enabled(key: string, accountId: string): Promise<boolean | undefined> {
@@ -67,6 +73,10 @@ export function posthogSefinApiFlags(
 
   return {
     async forAccount(accountId, invoice) {
+      if (!client.isLocalEvaluationReady()) {
+        onFallback();
+        return 'v1';
+      }
       const keys = invoice.obra ? [FLAG, FLAG_OBRA] : [FLAG];
       for (const key of keys) {
         const on = await enabled(key, accountId);

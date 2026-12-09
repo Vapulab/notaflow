@@ -3,13 +3,14 @@ import { fixedSefinApiFlags, posthogSefinApiFlags, type FlagClient } from './sef
 
 type Values = Record<string, boolean | string | undefined>;
 
-function setup(values: Values, failWith?: Error) {
+function setup(values: Values, failWith?: Error, ready = true) {
   const getFeatureFlag = vi.fn((key: string) => {
     if (failWith) return Promise.reject(failWith);
     return Promise.resolve(values[key]);
   });
   const client: FlagClient = {
     getFeatureFlag,
+    isLocalEvaluationReady: () => ready,
     on: vi.fn(),
     shutdown: vi.fn(() => Promise.resolve()),
   };
@@ -27,6 +28,37 @@ test('a flag on for the account gives v2 for an invoice that is not an obra', as
   const { flags, onFallback } = setup({ 'nfse-sefin-v2': true });
   await expect(flags.forAccount('acc-1', { obra: false })).resolves.toBe('v2');
   expect(onFallback).not.toHaveBeenCalled();
+});
+
+test('a non-obra invoice reads only the main flag, once', async () => {
+  const { flags, getFeatureFlag } = setup({ 'nfse-sefin-v2': true, 'nfse-sefin-v2-obra': true });
+  await flags.forAccount('acc-1', { obra: false });
+  expect(getFeatureFlag).toHaveBeenCalledTimes(1);
+  expect(getFeatureFlag.mock.calls[0]?.[0]).toBe('nfse-sefin-v2');
+});
+
+test('rules not ready give v1 and one fallback without calling the SDK', async () => {
+  const { flags, getFeatureFlag, onFallback } = setup({ 'nfse-sefin-v2': true }, undefined, false);
+  await expect(flags.forAccount('acc-1', { obra: true })).resolves.toBe('v1');
+  expect(getFeatureFlag).not.toHaveBeenCalled();
+  expect(onFallback).toHaveBeenCalledTimes(1);
+});
+
+test('a poll error reports only its HTTP status', () => {
+  const { client } = setup({});
+  const onPollError = vi.fn();
+  posthogSefinApiFlags(
+    { token: 'phc_test', host: 'https://us.i.posthog.com', featureFlagsKey: 'phs_secret' },
+    vi.fn(),
+    () => client,
+    onPollError,
+  );
+  const listener = (client.on as ReturnType<typeof vi.fn>).mock.calls.at(-1)?.[1] as (
+    e: unknown,
+  ) => void;
+  listener({ status: 401, message: 'key phs_secret rejected' });
+  listener(new Error('socket hang up'));
+  expect(onPollError.mock.calls).toEqual([[401], [null]]);
 });
 
 test('a flag that is off gives v1 and is not a fallback', async () => {

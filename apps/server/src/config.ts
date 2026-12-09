@@ -124,6 +124,11 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   if (resendWebhookSecret && !/^whsec_[A-Za-z0-9+/]+={0,2}$/.test(resendWebhookSecret)) {
     problems.push('RESEND_WEBHOOK_SECRET must be whsec_ followed by the base64 key');
   }
+  if (env.POSTHOG_FEATURE_FLAGS_KEY?.startsWith('phc_')) {
+    problems.push(
+      'POSTHOG_FEATURE_FLAGS_KEY must be a secret key (phs_), not a project token (phc_)',
+    );
+  }
   const google = pair(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET);
   if (google === 'half') problems.push('GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET go together');
   const turnstile = pair(env.TURNSTILE_SITE_KEY, env.TURNSTILE_SECRET_KEY);
