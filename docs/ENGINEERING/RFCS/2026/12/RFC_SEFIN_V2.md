@@ -84,6 +84,8 @@ No Sefin v2 answered in produção restrita on 2026-12-09 (404 on `/v2`, `/API/v
 | producao | `https://sefin.nfse.gov.br/SefinNacional`, layout `nt004` | `https://sefin.nfse.gov.br/v2`, layout `nt009v102` |
 | producao_restrita | `https://sefin.producaorestrita.nfse.gov.br/SefinNacional`, layout `nt009v101` (as today) | From the spike. If there is no v2 test URL, `v2` in produção restrita uses the v1 URL with the layout that the spike shows the Sefin accepts |
 
+Until the spike fills the v2 URL of produção restrita, the server sends every produção restrita invoice to v1 and does not read the flag (`hasSefinV2` in `providers/providerFactory.ts`).
+
 ### Request flow
 
 1. A user issues an invoice (new or copy). `IssueService` reads the flag for the account of the emitter: `v1` or `v2`.
@@ -128,7 +130,7 @@ A new module in the server, `apps/server/src/flags/`, wraps `posthog-node`:
 2. Add the Vapulab account id to the flag. Issue and cancel one real invoice of each kind in the Decisions table (domestic CNPJ customer, CPF customer, export in foreign currency, ISS retention, INSS retention). Check `versao="1.02"` in the stored XML and the new key format. Any refusal stops the rollout until a fix ships.
 3. Obra: add one account that issues obra (and is already on v2) to `nfse-sefin-v2-obra`. When its first obra invoice passes on v2, set the obra flag to 100%. Until then obra stays on v1 at every step.
 4. 10% of accounts for 2 days, then 50% for 2 days, then 100%, no later than 2026-12-28. At each step, compare refusals per API in Grafana.
-5. Rollback at any step: set the flag to 0%. Invoices already issued in v2 keep `sefin_api = 'v2'` and cancel through v2.
+5. Rollback at any step: set the flag to 0%. Invoices already issued in v2 keep `sefin_api = 'v2'` and cancel through v2. After the first v2 invoice, roll back with the flag, not with the image. If the image must go back anyway, do not reconcile or recover rows with `sefin_api = 'v2'` and status `pending` or `unknown` until the code rolls forward: older code does not read the column and sends them to v1.
 6. When the NT with the v1 end date comes out, a later PR removes the v1 path, the flag, and (if no other flag uses it) `posthog-node`.
 
 ## Testing
@@ -147,7 +149,7 @@ The server now calls PostHog (feature flag rules). Update the server container d
 
 1. Spike in produção restrita (throwaway, not merged): find the v2 test URL, send one 1.02 DPS, cancel it, and try the cancel cross-API cases. In production, with GET only: check that v1 `GET /nfse/{key}` returns a 1.02 NFS-e (one synced on 2026-12-09) and that v2 returns a 1.01 NFS-e. Fill the produção restrita row of the endpoint table.
 2. PR 1, provider: layout `nt009v102`, v1.02 XSD, API-based `dpsLayout`, v2 endpoints, cancel event 1.02, parsers, `fake-nacional /v2`.
-3. PR 2, server: `sefin_api` column, flag reader, `IssueService` wiring, metrics, logs, redaction, C4, removal of `NFSE_NT009_FROM` and `NFSE_NT009_V101`. VPS: add `POSTHOG_FEATURE_FLAGS_KEY` before the deploy; remove the two old variables after it.
+3. PR 2, server: `sefin_api` column, flag reader, `IssueService` wiring, metrics, logs, redaction, C4, removal of `NFSE_NT009_FROM` and `NFSE_NT009_V101` from the code. VPS: add `POSTHOG_FEATURE_FLAGS_KEY` before the deploy. Keep the two old variables in the VPS `.env` until no deploy in `/opt/notaflow/deploys.log` predates PR 1: the new code ignores them, but a rollback to an older image without them sends NT 009 to v1 again (the E1235 incident of 2026-12-07).
 4. Create the flag in PostHog at 0%, then the rollout steps above.
 
 ## Left to the Builder

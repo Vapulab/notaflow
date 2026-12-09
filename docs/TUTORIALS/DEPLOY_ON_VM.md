@@ -86,6 +86,11 @@ A red health check in the `Deploy` run means production is down: compose already
 
 Do not run **Deploy** by hand after a rollback: it deploys the tip again, which is the broken version.
 
+Sefin v2: after the first invoice on the Sefin v2, roll back a Sefin problem with the PostHog flags `nfse-sefin-v2` and `nfse-sefin-v2-obra` at 0%, not with the image. If the image must go back to a version before the Sefin v2 work anyway:
+
+- Keep `NFSE_NT009_FROM` and `NFSE_NT009_V101` in `.env`. Without them, older code sends NT 009 to v1 and the Sefin refuses it (E1235, as on 2026-12-07). Remove them only when no line of `deploys.log` predates the Sefin v2 work.
+- Do not reconcile or recover invoices with `sefin_api = 'v2'` and status `pending` or `unknown` until the code rolls forward. Older code does not read the column and sends them to v1.
+
 The history starts with the first deploy that has a digest. Without an earlier entry, or for an older version, roll back as root. Every image is tagged with its commit. Images built before the repo moved to the Vapulab org are in `ghcr.io/darkanum/notaflow`. Put the older tag in `.env` and start it:
 
 ```bash
