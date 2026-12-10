@@ -391,6 +391,8 @@ export const invoices = sqliteTable(
     idempotencyKey: text('idempotency_key'),
     // The Sefin API of the first send; retry, recovery and cancel reuse it. Null on synced rows.
     sefinApi: text('sefin_api', { enum: ['v1', 'v2'] }),
+    // An NBS typed on a copy whose original had none; a resend sends it again.
+    nbsCode: text('nbs_code'),
     xmlGzip: blob('xml_gzip', { mode: 'buffer' }),
     sefinMessages: text('sefin_messages', { mode: 'json' }),
     // DANFSe PDF state; null while the row has no XML.

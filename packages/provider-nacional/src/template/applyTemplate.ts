@@ -53,6 +53,7 @@ export function applyTemplate(
     service: {
       ...copy.service,
       ...(request.description ? { description: request.description } : {}),
+      ...(request.nbsCode ? { nbsCode: request.nbsCode } : {}),
       ...(foreignTrade && request.foreignAmountCents
         ? { foreignTrade: { ...foreignTrade, amountInCurrencyCents: request.foreignAmountCents } }
         : {}),

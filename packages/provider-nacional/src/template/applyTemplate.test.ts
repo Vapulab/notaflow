@@ -129,3 +129,15 @@ test('an export copy without comExt gets no domestic group under NT 009', () => 
   ).xml;
   expect(base).not.toContain('IBSCBS');
 });
+
+test('a copy takes the NBS of the request when the template has none', () => {
+  const input = applyTemplate(template, { ...request, serviceCents: 100000, nbsCode: '115022000' });
+  expect(input.service.nbsCode).toBe('115022000');
+});
+
+test('a copy without an NBS in the request keeps the NBS of the template', () => {
+  const withNbs = { ...template, service: { ...template.service, nbsCode: '120011100' } };
+  expect(applyTemplate(withNbs, { ...request, serviceCents: 100000 }).service.nbsCode).toBe(
+    '120011100',
+  );
+});

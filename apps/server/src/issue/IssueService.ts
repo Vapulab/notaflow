@@ -44,6 +44,7 @@ export interface IssueInput {
   foreignAmountCents?: number;
   description?: string;
   customerId?: string;
+  nbsCode?: string;
 }
 
 export interface NewInvoiceRequest {
@@ -94,6 +95,18 @@ export function sefinApiFor(
   return hasV2 ? flags.forAccount(accountId, invoice) : Promise.resolve('v1');
 }
 
+// The v2 refuses IBS/CBS without an NBS (E0322); only an emitter outside the Simples sends that group without one.
+export function nbsMissing(template: {
+  provider: { simplesNacional: string };
+  service: { nbsCode?: string; foreignTrade?: unknown };
+}): boolean {
+  return (
+    template.provider.simplesNacional === '1' &&
+    !template.service.nbsCode &&
+    !template.service.foreignTrade
+  );
+}
+
 // The API of an invoice already sent; a row without one (synced, or older than the choice) reads its XML root.
 export function storedSefinApi(row: { sefinApi: SefinApi | null }, xml: string | null): SefinApi {
   if (row.sefinApi) return row.sefinApi;
@@ -138,6 +151,7 @@ export class IssueService {
       description: template.service.description,
       customer: parseNfseXml(xml).customer,
       workSite: template.service.workSite ?? null,
+      nbsMissing: nbsMissing(template),
       foreign: foreignTrade
         ? {
             currency: BACEN_CURRENCY[foreignTrade.currency] ?? foreignTrade.currency,
@@ -194,6 +208,9 @@ export class IssueService {
       ctx.accountId,
       { obra: template.service.workSite !== undefined },
     );
+    if (sefinApi === 'v2' && nbsMissing(template) && !input.nbsCode) {
+      throw new HttpError(422, 'nbs_required');
+    }
     const issuer = this.deps.issuerFactory({
       environment: emitter.environment,
       sefinApi,
@@ -233,6 +250,7 @@ export class IssueService {
         templateOf: input.templateInvoiceId,
         ...(idempotencyKey ? { idempotencyKey } : {}),
         sefinApi,
+        ...(input.nbsCode ? { nbsCode: input.nbsCode } : {}),
       });
       this.audit.record({
         userEmail: actor,
@@ -258,6 +276,7 @@ export class IssueService {
       description,
       ...(customer ? { customer } : {}),
       ...(simplesPercent !== undefined ? { simplesPercent } : {}),
+      ...(input.nbsCode ? { nbsCode: input.nbsCode } : {}),
     });
     return {
       view: this.record(ctx, actor, 'invoice.issue', pending.id, emitter.id, outcome),
@@ -570,6 +589,7 @@ export class IssueService {
       ...(state.foreignAmountCents ? { foreignAmountCents: state.foreignAmountCents } : {}),
       description: state.description,
       ...(customer ? { customer } : {}),
+      ...(state.nbsCode ? { nbsCode: state.nbsCode } : {}),
     });
     return {
       view: this.record(ctx, actor, 'invoice.reconcile', invoiceId, emitter.id, outcome),

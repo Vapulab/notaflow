@@ -415,6 +415,7 @@ export class InvoiceRepository {
       issueTemplate?: string;
       idempotencyKey?: string;
       sefinApi: SefinApi;
+      nbsCode?: string;
     },
   ): string {
     this.requireEmitter(ctx, input.emitterId);
@@ -547,6 +548,7 @@ export class InvoiceRepository {
           customerId: invoices.customerId,
           customerDocument: invoices.customerDocument,
           sefinApi: invoices.sefinApi,
+          nbsCode: invoices.nbsCode,
         })
         .from(invoices)
         .innerJoin(emitters, eq(emitters.id, invoices.emitterId))

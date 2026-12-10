@@ -59,6 +59,7 @@ const issueSchema = {
       foreignAmountCents: { type: 'integer', minimum: 0, maximum: MAX_CENTS },
       description: { type: 'string', minLength: 1, maxLength: 2000 },
       customerId: { type: 'string', maxLength: 64 },
+      nbsCode: serviceProperties.nbsCode,
     },
   },
 } as const;

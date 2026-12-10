@@ -1,0 +1,1 @@
+ALTER TABLE `invoices` ADD `nbs_code` text;
