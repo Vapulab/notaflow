@@ -15,7 +15,8 @@ export type FakeOutcome =
 
 export interface FakeNacional {
   urls: { sefin: { v1: string; v2: string }; adn: string };
-  next(route: FakeRoute, outcome: FakeOutcome): void;
+  // `base` limits the outcome to one Sefin API; without it, any base takes it.
+  next(route: FakeRoute, outcome: FakeOutcome, options?: { base?: 'v1' | 'v2' }): void;
   reset(): void;
   issuedCount(): number;
   close(): Promise<void>;
@@ -69,7 +70,7 @@ export async function startFakeNacional(
   options: { port?: number; emitterName?: string } = {},
 ): Promise<FakeNacional> {
   let state = new FakeState();
-  const queue = new Map<FakeRoute, FakeOutcome[]>();
+  const queue = new Map<FakeRoute, { outcome: FakeOutcome; base?: 'v1' | 'v2' }[]>();
   const emitterName = escapeXml(options.emitterName ?? 'EMPRESA TESTE LTDA');
 
   const routes: { route: FakeRoute; method: string; pattern: RegExp; handle: Handler }[] = [
@@ -249,12 +250,22 @@ export async function startFakeNacional(
     return { status, body: { erros: [{ Codigo: code, Descricao: message }] } };
   }
 
+  function takeOutcome(route: FakeRoute, url: URL): FakeOutcome | undefined {
+    const base = url.pathname.startsWith('/v2/') ? 'v2' : 'v1';
+    const entries = queue.get(route) ?? [];
+    const index = entries.findIndex((entry) => !entry.base || entry.base === base);
+    return index < 0 ? undefined : entries.splice(index, 1)[0]?.outcome;
+  }
+
   async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const url = new URL(request.url ?? '/', 'http://127.0.0.1');
     const body = await readBody(request);
     if (request.method === 'POST' && url.pathname === '/__fake/next') {
-      const { route, ...outcome } = JSON.parse(body) as { route: FakeRoute } & FakeOutcome;
-      fake.next(route, outcome as FakeOutcome);
+      const { route, base, ...outcome } = JSON.parse(body) as {
+        route: FakeRoute;
+        base?: 'v1' | 'v2';
+      } & FakeOutcome;
+      fake.next(route, outcome as FakeOutcome, base ? { base } : undefined);
       return send(response, { status: 204, body: null });
     }
     if (request.method === 'POST' && url.pathname === '/__fake/reset') {
@@ -264,7 +275,7 @@ export async function startFakeNacional(
     for (const { route, method, pattern, handle: run } of routes) {
       const match = request.method === method ? url.pathname.match(pattern) : null;
       if (!match) continue;
-      const outcome = queue.get(route)?.shift();
+      const outcome = takeOutcome(route, url);
       if (outcome?.kind === 'reply') return send(response, outcome);
       const reply = run(match, body, url);
       // A delay keeps the state change, like a real timeout after the Sefin stored the invoice.
@@ -288,8 +299,11 @@ export async function startFakeNacional(
 
   const fake: FakeNacional = {
     urls: { sefin: { v1: `${base}/SefinNacional`, v2: `${base}/v2` }, adn: `${base}/adn` },
-    next(route, outcome) {
-      queue.set(route, [...(queue.get(route) ?? []), outcome]);
+    next(route, outcome, options) {
+      queue.set(route, [
+        ...(queue.get(route) ?? []),
+        { outcome, ...(options?.base ? { base: options.base } : {}) },
+      ]);
     },
     issuedCount() {
       return state.invoices.size;

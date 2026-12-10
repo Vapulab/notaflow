@@ -29,6 +29,7 @@ The rules are in `deploy/monitoring/prometheus/rules.yml`, and CI tests them wit
 | SiteDown | Open the site. Check `docker ps` on the VPS and the tunnel logs (`docker logs northub-tunnel-1`). |
 | ApiErrors, ApiSlow | Open panel 2 for the module, then its errors in Sentry and in panel 4. |
 | InvoicesFailing | Look at the invoice in the app. An `uncertain` result needs a reconcile. |
+| FeatureFlagFallback | The flag reader answered `v1` for 10 minutes because the rules were not ready, the SDK failed, or a flag key does not exist in PostHog (create both flags before the deploy). Check `POSTHOG_FEATURE_FLAGS_KEY` (a secure API key, not `phc_`) and the log line `flag rules poll failed` (module `flags`). Invoices stay safe on `v1`. |
 | SyncStale | Look at the sync errors of the emitter in panel 4 (module `sync`). |
 | DeadLetters | Retry the e-mails in `/admin`. |
 | DanfseDeadLetters | Retry the failed DANFSe PDFs in `/admin`. The failed job and its reason stay in Redis for 30 days. |

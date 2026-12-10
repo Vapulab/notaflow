@@ -30,7 +30,8 @@ The produção restrita schemas of NT 009 v1.01 (release 2, still version 1.01):
 
 The layout 1.02 schemas (`versao="1.02"`) of the Sefin v2 API: the `nt009v101` element structure with a new version pattern and access key pattern. `src/dps/layout.ts` picks them when the invoice goes to the v2 API.
 
-- File: `esquemas-xsd-v1.02-20261208.zip`, folder `1.02/` (gov.br documentação técnica; `esquemas-xsd-producao-restrita-20261208.zip` has the same files)
+- URL: https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/esquemas-xsd-v1.02-20261208.zip (folder `1.02/`; `esquemas-xsd-producao-restrita-20261208.zip` has the same files)
+- SHA-256 of the zip: `1674752917cda3f7d7ba318c4550e2dd9a1c5af93009680f24f42616db4529e3`
 - Downloaded: 2026-12-08
 - Files are copied unchanged.
 

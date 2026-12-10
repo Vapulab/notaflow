@@ -241,7 +241,9 @@
 ## Rollout (owner and Claude, after PR 2 merges)
 
 - [ ] Before the deploy: create a PostHog feature flags secure API key; add `POSTHOG_FEATURE_FLAGS_KEY` to `/opt/notaflow/.env` (backup `.env.bak-<date>-sefinv2`). Create `nfse-sefin-v2` and `nfse-sefin-v2-obra` at 0%, both with a condition on person property `account_id`.
-- [ ] After the deploy: install the monitoring files by hand from `origin/production`; check `feature_flag_fallback_total` stays at 0 for 30 minutes; remove `NFSE_NT009_FROM` and `NFSE_NT009_V101` from the VPS `.env` and recreate the app.
+- [ ] After the deploy: install the monitoring files by hand from `origin/production`; check `feature_flag_fallback_total` stays at 0 for 30 minutes.
+- [ ] Keep `NFSE_NT009_FROM` and `NFSE_NT009_V101` in the VPS `.env` until no line of `/opt/notaflow/deploys.log` predates PR 1. The new code ignores them, but an image from before PR 1 without them sends NT 009 to v1 again (the E1235 incident of 2026-12-07). Then remove both and recreate the app.
 - [ ] Vapulab on `nfse-sefin-v2`: issue and cancel one real invoice of each kind (domestic CNPJ customer, CPF customer, export in foreign currency, ISS retention, INSS retention). Check `versao="1.02"` and the new key in each stored XML. Any refusal stops the rollout.
 - [ ] One obra account on `nfse-sefin-v2-obra`; after its first obra invoice passes, obra flag to 100%.
 - [ ] 10% for 2 days, 50% for 2 days, 100% no later than 2026-12-28. Compare refusals by API in Grafana at each step.
+- Rollback after the first v2 invoice: set both flags to 0%. Do not roll back the image. If the image must go back anyway, do not reconcile or recover rows with `sefin_api = 'v2'` and status `pending` or `unknown` until the code rolls forward: older code sends them to v1.

@@ -50,7 +50,17 @@ test('an issued invoice counts by result', async () => {
     serviceCents: 123400,
   });
   expect(response.json()).toMatchObject({ status: 'issued' });
-  expect(await t.app.metrics.render()).toMatch(/invoices_issued_total\{result="issued"\} 1/);
+  expect(await t.app.metrics.render()).toMatch(
+    /invoices_issued_total\{result="issued",api="v1"\} 1/,
+  );
+});
+
+test('the issue and cancel counters carry the Sefin API', async () => {
+  t.app.metrics.invoice('issued', 'v2');
+  t.app.metrics.cancel('cancelled', 'v2');
+  const text = await t.app.metrics.render();
+  expect(text).toMatch(/invoices_issued_total\{result="issued",api="v2"\} 1/);
+  expect(text).toMatch(/invoices_cancelled_total\{result="cancelled",api="v2"\} 1/);
 });
 
 test('the mail outbox shows its pending and dead letters', async () => {

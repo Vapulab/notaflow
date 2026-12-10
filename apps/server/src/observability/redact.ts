@@ -16,7 +16,7 @@ export const QUERY_ALLOW = new Set(['limit', 'offset', 'status', 'environment', 
 // Object keys whose value never reaches a log line, at any depth.
 // The exact names, then the parts that mark a secret anywhere in a name (pfxBase64, passwordCiphertext).
 const SECRET_KEY =
-  /^(token|certificate|authorization|cookie|set-cookie|x-hub-signature-256|otp)$|password|passwd|senha|passphrase|secret|pfx|p12|privatekey|private_key|masterkey|master_key|apikey|api_key|ciphertext|wrappedkey|wrapped_key/i;
+  /^(token|certificate|authorization|cookie|set-cookie|x-hub-signature-256|otp)$|password|passwd|senha|passphrase|secret|pfx|p12|privatekey|private_key|masterkey|master_key|apikey|api_key|flagskey|flags_key|ciphertext|wrappedkey|wrapped_key/i;
 
 // pino's own redaction, for the paths it can reach before the function rules run.
 export const REDACT_PATHS = [
@@ -41,6 +41,8 @@ const TRUNCATED = ' …[truncado]';
 const WORD = /[^\s"'<>]+/g;
 const SECRET_PAIR =
   /\b(token|secret|password|senha|key|signature|sig|apikey|api_key|access_token|refresh_token)=[^&\s"'<>]+/gi;
+// A PostHog secret (phs_) or personal API key (phx_) in free text, whatever name holds it.
+const POSTHOG_KEY = /\bph[sx]_[A-Za-z0-9_-]+/g;
 const BEARER = /\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/g;
 // A private key in free text, also one the truncation cut before its END line.
 const PEM_KEY =
@@ -152,6 +154,7 @@ export function redactText(text: string, options: RedactOptions = {}): string {
     redactPaths(dropQueries(truncate(text, options.max ?? MAX_TEXT)))
       .replace(SECRET_PAIR, `$1=${REDACTED}`)
       .replace(BEARER, `$1 ${REDACTED}`)
+      .replace(POSTHOG_KEY, REDACTED)
       .replace(PEM_KEY, `-----BEGIN $1PRIVATE KEY-----${REDACTED}`)
       .replace(JSON_SECRET, `"$1":"${REDACTED}"`),
     options.personal ?? 'log',

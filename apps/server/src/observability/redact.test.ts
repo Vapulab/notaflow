@@ -394,3 +394,14 @@ describe('secret material', () => {
     );
   });
 });
+
+describe('PostHog feature flags key', () => {
+  test('an object key and a phs_ value in free text are redacted', () => {
+    expect(redactValue({ POSTHOG_FEATURE_FLAGS_KEY: 'phs_abc123', other: 1 })).toEqual({
+      POSTHOG_FEATURE_FLAGS_KEY: '***',
+      other: 1,
+    });
+    expect(redactText('flags key phs_AbC123xyz_-9 failed')).toBe('flags key *** failed');
+    expect(redactText('POSTHOG_FEATURE_FLAGS_KEY=phs_abc123')).not.toContain('phs_abc123');
+  });
+});

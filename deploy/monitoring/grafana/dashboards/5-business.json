@@ -1434,6 +1434,53 @@
         "enableLogDetails": true,
         "prettifyLogMessage": false
       }
+    },
+    {
+      "id": 26,
+      "type": "timeseries",
+      "title": "Recusas por API",
+      "description": "Tentativas de emissão recusadas ou incertas, por API do Sefin (v1 ou v2). Compare as duas a cada etapa do rollout.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 62,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (api, result) (increase(invoices_issued_total{result=~\"rejected|uncertain\"}[1h]))",
+          "refId": "A",
+          "legendFormat": "{{api}} {{result}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "custom": {
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
     }
   ],
   "annotations": {

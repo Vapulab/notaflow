@@ -23,6 +23,12 @@ import type { Database } from './db/openDatabase';
 import { handleError } from './httpError';
 import { IssueService } from './issue/IssueService';
 import {
+  fixedSefinApiFlags,
+  posthogSefinApiFlags,
+  type SefinApiFlags,
+} from './flags/sefinApiFlags';
+import {
+  hasSefinV2,
   type IssuerFactory,
   nacionalIssuerFactory,
   nacionalProviderFactory,
@@ -99,6 +105,8 @@ export interface AppDeps {
   logStream?: { write(line: string): void };
   providerFactory?: ProviderFactory;
   issuerFactory?: IssuerFactory;
+  // Tests force an API; production reads the PostHog flag when POSTHOG_FEATURE_FLAGS_KEY is set.
+  sefinApiFlags?: SefinApiFlags;
   exchangeRate?: ExchangeRateSource;
   cepDispatcher?: Dispatcher;
   // GitHub, Discord, Notion, and the R2 screenshot bucket for bug reports; tests pass a MockAgent.
@@ -364,6 +372,23 @@ export function buildApp(deps: AppDeps): FastifyInstance {
         })
       : null,
   );
+  const sefinApiFlags = deps.sefinApiFlags ?? bootSefinApiFlags();
+  function bootSefinApiFlags(): SefinApiFlags {
+    const featureFlagsKey = config.posthog?.featureFlagsKey;
+    if (!config.posthog || !featureFlagsKey) {
+      app.log.info({ module: 'flags', reader: 'fixed-v1' }, 'Sefin API flag reader');
+      return fixedSefinApiFlags('v1');
+    }
+    app.log.info({ module: 'flags', reader: 'posthog' }, 'Sefin API flag reader');
+    return posthogSefinApiFlags(
+      { ...config.posthog, featureFlagsKey },
+      () => metrics.flagFallback(),
+      undefined,
+      // A null status means a poll failed without an HTTP answer.
+      (status) => app.log.warn({ module: 'flags', status }, 'flag rules poll failed'),
+    );
+  }
+  app.addHook('onClose', () => sefinApiFlags.close());
   const issue = new IssueService({
     db,
     customerMail: new InvoiceMailer({
@@ -375,6 +400,8 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     }),
     certificates,
     issuerFactory: deps.issuerFactory ?? nacionalIssuerFactory(config.nacionalUrls),
+    flags: sefinApiFlags,
+    hasSefinV2: (environment) => hasSefinV2(config.nacionalUrls, environment),
     exchangeRate: deps.exchangeRate ?? ptaxSource(deps.ptaxDispatcher),
   });
   issueRoutes(app, {

@@ -266,9 +266,9 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (result) (increase(invoices_issued_total[1h]))",
+          "expr": "sum by (result, api) (increase(invoices_issued_total[1h]))",
           "refId": "A",
-          "legendFormat": "{{result}}"
+          "legendFormat": "{{result}} {{api}}"
         }
       ],
       "fieldConfig": {
@@ -314,9 +314,9 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (result) (increase(invoices_cancelled_total[1h]))",
+          "expr": "sum by (result, api) (increase(invoices_cancelled_total[1h]))",
           "refId": "A",
-          "legendFormat": "{{result}}"
+          "legendFormat": "{{result}} {{api}}"
         }
       ],
       "fieldConfig": {

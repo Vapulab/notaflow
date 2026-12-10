@@ -204,6 +204,23 @@ describe('Sefin API versions', () => {
     });
   const v2Input = { ...dpsInput, sefinApi: 'v2' as const };
 
+  test('a scenario with a base waits for a call on that Sefin API', async () => {
+    const key = await KEY_OF();
+    fake.next('getNfse', { kind: 'reply', status: 500, body: 'down' }, { base: 'v1' });
+    await expect(v2Client().getNfse(key)).resolves.toContain('<NFSe');
+    await expect(client.getNfse(key)).rejects.toMatchObject({ status: 500 });
+  });
+
+  test('POST /__fake/next takes a base', async () => {
+    const key = await KEY_OF();
+    await fetch(fake.urls.sefin.v1.replace('/SefinNacional', '/__fake/next'), {
+      method: 'POST',
+      body: JSON.stringify({ route: 'getNfse', base: 'v1', kind: 'reply', status: 500, body: 'down' }),
+    });
+    await expect(v2Client().getNfse(key)).resolves.toContain('<NFSe');
+    await expect(client.getNfse(key)).rejects.toMatchObject({ status: 500 });
+  });
+
   test('/v2 refuses a 1.01 DPS with E1235', async () => {
     expect(await v2Client().issue(buildDpsXml(dpsInput).xml)).toMatchObject({
       kind: 'rejected',

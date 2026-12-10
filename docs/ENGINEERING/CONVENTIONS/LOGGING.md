@@ -15,6 +15,7 @@ The server writes pino JSON to stdout. Alloy sends it to Loki (14 days), and Doc
 | An e-mail address (any `<word>@<word>` run, except an npm name with a whole semver, such as `fastify@5.12.5` in a stack path) | Logs and audit details: `***@domain`, or `***@***` when the host is not a domain name. Sentry: `[e-mail]`, as the privacy policy promises. |
 | A CPF (11 digits) or a CNPJ (14 characters `[0-9A-Z]`), with or without punctuation | Logs and audit details: `***`. Sentry: `[documento]`. |
 | `token=`, `secret=`, `password=`, `key=`, `signature=` and similar pairs in text | `token=***` |
+| A PostHog key (`phs_` or `phx_` followed by its characters), under any name | `***` |
 | `Bearer <value>` or `Basic <value>` | `Bearer ***` |
 | An object key such as `password`, `token`, `secret`, `pfx`, `certificate`, `masterKey`, `apiKey`, `authorization`, `cookie`, at any depth | `***` |
 | A request header | Never logged. pino's `redact` also covers `authorization`, `cookie`, `set-cookie`, and `x-hub-signature-256`. |
@@ -22,6 +23,15 @@ The server writes pino JSON to stdout. Alloy sends it to Loki (14 days), and Doc
 | An object deeper than 6 levels | `***` |
 
 The log keeps the operational fields: method, route path, status, duration, request id, module, account id, invoice id, and error codes.
+
+## Lines of the Sefin API flag
+
+| Line | Fields | Level |
+| --- | --- | --- |
+| `invoice issue`, `invoice cancel`, `invoice reconcile` | `invoiceId`, `status`, `sefinApi` (`v1` or `v2`) | info |
+| `flag rules poll failed` | `module: 'flags'`, `status` (the HTTP status of the PostHog answer, or `null`) | warn |
+
+No line keeps the PostHog key, the flag rules, or an SDK error text: the poll handler passes only the status. A flag read never logs, because the account id is the only thing PostHog receives.
 
 ## Where the rules run
 

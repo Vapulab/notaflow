@@ -6,8 +6,9 @@ An in-memory fake of the Sefin Nacional and the ADN, for local development and t
 
 - Entry point: `startFakeNacional` (`src/index.ts`). Run it by hand with `pnpm fake:nacional`.
 - Point a client at it: `new NacionalClient({ environment: 'producao_restrita', dispatcher: new Agent(), urls: fake.urls })`.
-- Pick the Sefin API with `sefinApi` on the client: `fake.urls.sefin.v1` (`/SefinNacional`, layout 1.01) or `fake.urls.sefin.v2` (`/v2`, layout 1.02). A DPS or event with the other layout gets `E1235`. Both share one state.
-- Force a scenario: `fake.next('issue', { kind: 'delay', ms: 1000 })`, or `POST /__fake/next` with the same JSON plus `route`.
+- Pick the Sefin API with `sefinApi` on the client: `fake.urls.sefin.v1` (`/SefinNacional`, layout 1.01) or `fake.urls.sefin.v2` (`/v2`, layout 1.02). A DPS or event with the other layout gets `E1235`. Both share one state. A 1.02 DPS gets a 1.02 NFS-e and a 1.02 event, with a new-format access key (series, 4 alphanumeric characters, check digit).
+- Force a scenario: `fake.next('issue', { kind: 'delay', ms: 1000 })`, or `POST /__fake/next` with the same JSON plus `route` (and optional `base`).
+- Scope a scenario to one Sefin API: `fake.next('getNfse', outcome, { base: 'v1' })`; without `base`, any base takes it.
 
 ## Documentation Index
 

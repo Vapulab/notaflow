@@ -389,6 +389,8 @@ export const invoices = sqliteTable(
     issueTemplate: text('issue_template'),
     // Sent by the issue form; a repeat of the same key answers the first row.
     idempotencyKey: text('idempotency_key'),
+    // The Sefin API of the first send; retry, recovery and cancel reuse it. Null on synced rows.
+    sefinApi: text('sefin_api', { enum: ['v1', 'v2'] }),
     xmlGzip: blob('xml_gzip', { mode: 'buffer' }),
     sefinMessages: text('sefin_messages', { mode: 'json' }),
     // DANFSe PDF state; null while the row has no XML.
