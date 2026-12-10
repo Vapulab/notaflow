@@ -191,6 +191,8 @@ function ibsCbs(input: DpsInput, layout: DpsLayout): string {
   const g = input.ibsCbs;
   // NT 004 production output of a domestic invoice stays as it was: no group. Any export sign keeps its group.
   if (!g || (layout === 'nt004' && isDomestic(input))) return '';
+  // The v2 refuses IBS/CBS without an NBS (E0322); the Simples owes no IBS/CBS group until 2027, as the portal sends.
+  if (layout === 'nt009v102' && !input.service.nbsCode && input.provider.simplesNacional !== '1') return '';
   const classification = tag('CST', g.cst) + tag('cClassTrib', g.classCode);
   // NT 009, 2.16: CST 400, 410, and 820 have no IBS/CBS due, so no cIndOp (E0859) and no gIBSCBS (E0961).
   const due = !UNTAXED_CST.has(g.cst);
