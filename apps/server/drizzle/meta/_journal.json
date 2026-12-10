@@ -225,6 +225,13 @@
       "when": 1796844456750,
       "tag": "0031_invoice_sefin_api",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1796935841567,
+      "tag": "0032_invoice_nbs_code",
+      "breakpoints": true
     }
   ]
 }
