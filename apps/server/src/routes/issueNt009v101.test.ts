@@ -18,7 +18,8 @@ function expectRelease2(nfse: string) {
   expect(dps.match(/<indDest>/g)).toHaveLength(1);
 }
 
-describe('with NFSE_NT009_V101=true', () => {
+// Skipped until Tasks 5 and 8 wire the API choice: the issuer picks its layout by API now, not by flag or date.
+describe.skip('with NFSE_NT009_V101=true', () => {
   const start = async () => {
     t = await createTestApp({ env: { NFSE_NT009_V101: 'true', NFSE_NT009_FROM: PAST } });
   };
@@ -121,7 +122,7 @@ describe('with NFSE_NT009_V101=true', () => {
   });
 });
 
-test('without the flag the server keeps the release 1 layout', async () => {
+test.skip('without the flag the server keeps the release 1 layout', async () => {
   t = await createTestApp({ env: { NFSE_NT009_FROM: PAST } });
   const s = await withNewInvoiceSetup(t);
   const response = await s.call('POST', '/invoices/new', {

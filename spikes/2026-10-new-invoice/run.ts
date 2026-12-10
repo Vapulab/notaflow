@@ -22,6 +22,7 @@ function base(serviceCents: number): Omit<DpsInput, 'customer' | 'tax' | 'servic
   const issuedAt = new Date(Date.now() - 60_000);
   return {
     environment: 'producao_restrita',
+    sefinApi: 'v1',
     issuedAt,
     appVersion,
     ...(process.env.NFSE_NT009_V101 === 'true' ? { nt009V101: true } : {}),

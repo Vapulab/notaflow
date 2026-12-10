@@ -1,7 +1,7 @@
 import type { FakeNacional } from '@notaflow/fake-nacional';
 import {
   buildCancelEventXml,
-  buildDpsXml,
+  buildDpsXmlForLayout,
   type DpsInput,
   NacionalClient,
 } from '@notaflow/provider-nacional';
@@ -9,6 +9,7 @@ import { Agent } from 'undici';
 
 const base: DpsInput = {
   environment: 'producao_restrita',
+  sefinApi: 'v1',
   issuedAt: new Date('2026-10-08T18:00:00Z'),
   appVersion: 'notaflow-test',
   series: '900',
@@ -25,6 +26,7 @@ const base: DpsInput = {
 // The synthetic export invoice of the provider fixture NFSE_EXPORT_FULL.xml, as DPS number 6.
 export const exportInput: DpsInput = {
   environment: 'producao_restrita',
+  sefinApi: 'v1',
   issuedAt: new Date('2026-09-02T16:12:54Z'),
   appVersion: 'notaflow-test',
   series: '900',
@@ -104,7 +106,7 @@ export async function issueOnFake(
   const client = clientFor(fake);
   const keys: string[] = [];
   for (let n = start; n < start + count; n++) {
-    const result = await client.issue(buildDpsXml({ ...base, number: n }).xml);
+    const result = await client.issue(buildDpsXmlForLayout({ ...base, number: n }, 'nt004').xml);
     if (result.kind !== 'issued') throw new Error(`fake did not issue: ${JSON.stringify(result)}`);
     keys.push(result.accessKey);
   }
@@ -123,6 +125,7 @@ export async function cancelOnFake(
     accessKey,
     reason: '1',
     justification: 'Teste de cancelamento no fake',
+    sefinApi: 'v1',
   });
   const result = await clientFor(fake).registerEvent(accessKey, xml);
   if (result.kind !== 'registered') throw new Error('fake did not cancel');
@@ -132,7 +135,9 @@ export async function issueExportOnFake(
   fake: Pick<FakeNacional, 'urls'>,
   overrides: Partial<DpsInput> = {},
 ): Promise<string> {
-  const result = await clientFor(fake).issue(buildDpsXml({ ...exportInput, ...overrides }).xml);
+  const result = await clientFor(fake).issue(
+    buildDpsXmlForLayout({ ...exportInput, ...overrides }, 'nt004').xml,
+  );
   if (result.kind !== 'issued') throw new Error(`fake did not issue: ${JSON.stringify(result)}`);
   return result.accessKey;
 }

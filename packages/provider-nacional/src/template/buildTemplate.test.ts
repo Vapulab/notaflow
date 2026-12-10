@@ -2,7 +2,7 @@ import type { NewInvoiceInput } from '@notaflow/core';
 import { describe, expect, test } from 'vitest';
 import { readFixture } from '../../test/fixtures';
 import { validateAgainstXsd } from '../../test/xsd';
-import { buildDpsXml } from '../dps/buildDpsXml';
+import { buildDpsXmlForLayout } from '../dps/buildDpsXml';
 import { buildTemplate } from './buildTemplate';
 import {
   readTemplate,
@@ -82,21 +82,24 @@ const LAYOUTS = {
   nt009v101: {
     environment: 'producao_restrita' as const,
     issuedAt: new Date('2026-11-30T12:00:00Z'),
-    nt009V101: true,
   },
 };
 
 function dpsXml(template: DpsTemplate, layout: keyof typeof LAYOUTS): string {
   const { serviceCents, ...rest } = template;
-  return buildDpsXml({
-    ...rest,
-    ...LAYOUTS[layout],
-    appVersion: 'notaflow-test',
-    series: '900',
-    number: 7,
-    competence: '2026-10-31',
-    amounts: { serviceCents },
-  }).xml;
+  return buildDpsXmlForLayout(
+    {
+      ...rest,
+      ...LAYOUTS[layout],
+      sefinApi: 'v1',
+      appVersion: 'notaflow-test',
+      series: '900',
+      number: 7,
+      competence: '2026-10-31',
+      amounts: { serviceCents },
+    },
+    layout,
+  ).xml;
 }
 
 // The built DPS inside a real NFS-e envelope reads back as the same template.

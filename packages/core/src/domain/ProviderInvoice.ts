@@ -1,5 +1,7 @@
 export type Environment = 'producao' | 'producao_restrita';
 
+export type SefinApi = 'v1' | 'v2';
+
 export interface PartyDocument {
   type: 'CNPJ' | 'CPF' | 'NIF';
   value: string;

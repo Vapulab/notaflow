@@ -1,25 +1,20 @@
+import type { SefinApi } from '@notaflow/core';
 import type { Environment } from './types';
 
-// nt004: NT 004 v2.0, schemas/; nt009: NT 009 release 1, schemas/nt009/; nt009v101: NT 009 v1.01 (release 2), schemas/nt009v101/. All keep versao 1.01.
-export type DpsLayout = 'nt004' | 'nt009' | 'nt009v101';
+// nt004: NT 004 v2.0, schemas/; nt009: NT 009 release 1, schemas/nt009/ (no API picks it any more); nt009v101: NT 009 v1.01, schemas/nt009v101/; nt009v102: layout 1.02, schemas/nt009v102/.
+export type DpsLayout = 'nt004' | 'nt009' | 'nt009v101' | 'nt009v102';
 
-// Produção restrita: comunicado of 2026-10-20. Production: CGNFS-e schedule of 2026-11-25 (moved from 2026-12-01).
-const NT009_FROM: Record<Environment, number> = {
-  producao_restrita: Date.parse('2026-10-20T00:00:00-03:00'),
-  producao: Date.parse('2026-12-07T00:00:00-03:00'),
-};
+// The Sefin v2 takes only layout 1.02; the v1 API keeps 1.01 (NT 004 in production, NT 009 v1.01 in produção restrita).
+export function dpsLayout(environment: Environment, sefinApi: SefinApi): DpsLayout {
+  if (sefinApi === 'v2') return 'nt009v102';
+  return environment === 'producao' ? 'nt004' : 'nt009v101';
+}
 
-// productionFrom (NFSE_NT009_FROM) moves the production date without a deploy when the Sefin moves it again.
-export function dpsLayout(
-  environment: Environment,
-  issuedAt: Date,
-  v101 = false,
-  productionFrom?: Date,
-): DpsLayout {
-  const from =
-    environment === 'producao' && productionFrom
-      ? productionFrom.getTime()
-      : NT009_FROM[environment];
-  if (issuedAt.getTime() < from) return 'nt004';
-  return v101 ? 'nt009v101' : 'nt009';
+export function schemaVersion(layout: DpsLayout): '1.01' | '1.02' {
+  return layout === 'nt009v102' ? '1.02' : '1.01';
+}
+
+// nt009v101 and nt009v102 share one element structure.
+export function isV101Shape(layout: DpsLayout): boolean {
+  return layout === 'nt009v101' || layout === 'nt009v102';
 }

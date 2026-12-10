@@ -374,14 +374,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
       unsuppress,
     }),
     certificates,
-    issuerFactory:
-      deps.issuerFactory ??
-      nacionalIssuerFactory(
-        config.nacionalUrls,
-        undefined,
-        config.nt009V101,
-        config.nt009From ?? undefined,
-      ),
+    issuerFactory: deps.issuerFactory ?? nacionalIssuerFactory(config.nacionalUrls),
     exchangeRate: deps.exchangeRate ?? ptaxSource(deps.ptaxDispatcher),
   });
   issueRoutes(app, {

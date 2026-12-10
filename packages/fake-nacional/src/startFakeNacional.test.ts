@@ -39,7 +39,7 @@ describe('issue', () => {
 
   test('refuses a DPS without the XML declaration with E1229, like the real Sefin', async () => {
     // NacionalClient always adds the declaration, so send through a raw request.
-    const response = await fetch(`${fake.urls.sefin}/nfse`, {
+    const response = await fetch(`${fake.urls.sefin.v1}/nfse`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ dpsXmlGZipB64: gzipBase64(buildDpsXml(dpsInput).xml) }),
@@ -107,6 +107,7 @@ function cancelXml(accessKey: string): string {
     accessKey,
     reason: '1',
     justification: 'Teste de cancelamento no fake',
+    sefinApi: 'v1',
   }).xml;
 }
 
@@ -176,7 +177,7 @@ describe('convênio and scenarios', () => {
   });
 
   test('POST /__fake/next queues a scenario over HTTP', async () => {
-    await fetch(fake.urls.sefin.replace('/SefinNacional', '/__fake/next'), {
+    await fetch(fake.urls.sefin.v1.replace('/SefinNacional', '/__fake/next'), {
       method: 'POST',
       body: JSON.stringify({ route: 'convenio', kind: 'reply', status: 503, body: 'down' }),
     });
@@ -189,5 +190,71 @@ describe('convênio and scenarios', () => {
     fake.reset();
     expect((await client.fetchDfe(0, '12345678000195')).documents).toEqual([]);
     await expect(client.checkConvenio('3550308')).resolves.toBeTruthy();
+  });
+});
+
+describe('Sefin API versions', () => {
+  const v2Client = () =>
+    new NacionalClient({
+      environment: 'producao_restrita',
+      dispatcher: new Agent(),
+      urls: fake.urls,
+      sefinApi: 'v2',
+      timeoutMs: 300,
+    });
+  const v2Input = { ...dpsInput, sefinApi: 'v2' as const };
+
+  test('/v2 refuses a 1.01 DPS with E1235', async () => {
+    expect(await v2Client().issue(buildDpsXml(dpsInput).xml)).toMatchObject({
+      kind: 'rejected',
+      errors: [{ codigo: 'E1235' }],
+    });
+    expect(fake.issuedCount()).toBe(0);
+  });
+
+  test('refuses a DPS without a versao attribute with E1235', async () => {
+    const xml = buildDpsXml(dpsInput).xml.replace(/ versao="[^"]*"/, '');
+    expect(await client.issue(xml)).toMatchObject({
+      kind: 'rejected',
+      errors: [{ codigo: 'E1235' }],
+    });
+  });
+
+  test('/SefinNacional refuses a 1.02 DPS with E1235', async () => {
+    expect(await client.issue(buildDpsXml(v2Input).xml)).toMatchObject({
+      kind: 'rejected',
+      errors: [{ codigo: 'E1235' }],
+    });
+  });
+
+  test('a 1.02 DPS issues on /v2 and the DPS lookup on /SefinNacional finds it', async () => {
+    const { xml, id } = buildDpsXml(v2Input);
+    expect((await v2Client().issue(xml)).kind).toBe('issued');
+    expect((await client.findByDpsId(id)).kind).toBe('found');
+  });
+
+  test('/v2 refuses a 1.01 cancel event and /SefinNacional refuses a 1.02 one', async () => {
+    const issued = await v2Client().issue(buildDpsXml(v2Input).xml);
+    if (issued.kind !== 'issued') throw new Error('not issued');
+    const event = (sefinApi: 'v1' | 'v2') =>
+      buildCancelEventXml({
+        environment: 'producao_restrita',
+        requestedAt: new Date('2026-10-08T18:00:00Z'),
+        appVersion: 'notaflow-test',
+        authorCnpj: '12345678000195',
+        accessKey: issued.accessKey,
+        reason: '1',
+        justification: 'Valor do serviço incorreto',
+        sefinApi,
+      }).xml;
+    expect(await v2Client().registerEvent(issued.accessKey, event('v1'))).toMatchObject({
+      kind: 'rejected',
+      error: { codigo: 'E1235' },
+    });
+    expect(await client.registerEvent(issued.accessKey, event('v2'))).toMatchObject({
+      kind: 'rejected',
+      error: { codigo: 'E1235' },
+    });
+    expect((await v2Client().registerEvent(issued.accessKey, event('v2'))).kind).toBe('registered');
   });
 });

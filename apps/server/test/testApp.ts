@@ -67,7 +67,7 @@ export async function createTestApp(
     AUTH_MODE: 'session',
     BETTER_AUTH_SECRET: 'test-secret-'.repeat(4),
     SIGNUP_OPEN: 'true',
-    NACIONAL_FAKE_URL: fake.urls.sefin.replace('/SefinNacional', ''),
+    NACIONAL_FAKE_URL: fake.urls.sefin.v1.replace('/SefinNacional', ''),
     ...options.env,
   });
   const mail: MailMessage[] = [];
@@ -119,12 +119,7 @@ export async function createTestApp(
     // Production waits 1, 5, and 15 seconds; a test would hit its own timeout.
     syncRetryDelaysMs: [0, 0],
     // A short Sefin timeout, so the fake's delay scenario turns into an uncertain result.
-    issuerFactory: nacionalIssuerFactory(
-      config.nacionalUrls,
-      300,
-      config.nt009V101,
-      config.nt009From ?? undefined,
-    ),
+    issuerFactory: nacionalIssuerFactory(config.nacionalUrls, 300),
   });
   await app.ready();
 

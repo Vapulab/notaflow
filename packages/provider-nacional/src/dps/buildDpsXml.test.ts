@@ -3,12 +3,13 @@ import { makeTestCertificate } from '@notaflow/test-kit';
 import { describe, expect, test } from 'vitest';
 import { validateAgainstXsd } from '../../test/xsd';
 import { buildDpsId } from './buildDpsId';
-import { buildDpsXml } from './buildDpsXml';
+import { buildDpsXml, buildDpsXmlForLayout } from './buildDpsXml';
 import { dpsLayout } from './layout';
 import type { DpsInput } from './types';
 
 const base: DpsInput = {
   environment: 'producao_restrita',
+  sefinApi: 'v1',
   issuedAt: new Date('2026-10-08T18:00:00Z'),
   appVersion: 'notaflow-0.0.0',
   series: '900',
@@ -43,6 +44,9 @@ const base: DpsInput = {
   tax: { issqnTaxation: '1', issRetention: '1' },
 };
 
+// The early tests check the NT 004 layout, which only the production environment with the v1 API builds.
+const buildNt004 = (input: DpsInput) => buildDpsXmlForLayout(input, 'nt004');
+
 describe('buildDpsId', () => {
   test('builds the 45-character id', () => {
     const id = buildDpsId({
@@ -70,7 +74,7 @@ describe('buildDpsId', () => {
 
 describe('buildDpsXml', () => {
   test('produces a DPS that validates against DPS_v1.01.xsd', () => {
-    const result = validateAgainstXsd(buildDpsXml(base).xml, 'DPS_v1.01.xsd', 'nt004');
+    const result = validateAgainstXsd(buildNt004(base).xml, 'DPS_v1.01.xsd', 'nt004');
     expect(result.errors).toEqual([]);
     expect(result.valid).toBe(true);
   });
@@ -81,11 +85,11 @@ describe('buildDpsXml', () => {
       ...noCustomer,
       service: { municipality: '3550308', nationalTaxCode: '010101', description: 'Serviço' },
     };
-    expect(validateAgainstXsd(buildDpsXml(input).xml, 'DPS_v1.01.xsd', 'nt004').errors).toEqual([]);
+    expect(validateAgainstXsd(buildNt004(input).xml, 'DPS_v1.01.xsd', 'nt004').errors).toEqual([]);
   });
 
   test('writes the fields the Sefin reads first', () => {
-    const { id, xml } = buildDpsXml(base);
+    const { id, xml } = buildNt004(base);
     expect(id).toBe(
       buildDpsId({ municipality: '3550308', cnpj: '12345678000195', series: '900', number: 1 }),
     );
@@ -97,7 +101,7 @@ describe('buildDpsXml', () => {
   });
 
   test('writes the retained INSS after PIS and COFINS, valid against the XSD', () => {
-    const { xml } = buildDpsXml({
+    const { xml } = buildNt004({
       ...base,
       tax: { ...base.tax, pisCofins: { cst: '00', retention: '0' }, cpRetainedCents: 16500 },
     });
@@ -106,20 +110,20 @@ describe('buildDpsXml', () => {
   });
 
   test('writes tribFed for a retained INSS without PIS and COFINS', () => {
-    const { xml } = buildDpsXml({ ...base, tax: { ...base.tax, cpRetainedCents: 100 } });
+    const { xml } = buildNt004({ ...base, tax: { ...base.tax, cpRetainedCents: 100 } });
     expect(xml).toContain('<tribFed><vRetCP>1.00</vRetCP></tribFed>');
     expect(validateAgainstXsd(xml, 'DPS_v1.01.xsd', 'nt004').errors).toEqual([]);
   });
 
   test('uses tpAmb 1 in production', () => {
-    expect(buildDpsXml({ ...base, environment: 'producao' }).xml).toContain('<tpAmb>1</tpAmb>');
+    expect(buildNt004({ ...base, environment: 'producao' }).xml).toContain('<tpAmb>1</tpAmb>');
   });
 
   test('a signed DPS validates against the XSD', async () => {
     const testCert = makeTestCertificate();
     const certificate = loadCertificate(testCert.pfx, testCert.password);
     const signed = await new NodeSigner().sign({
-      xml: buildDpsXml(base).xml,
+      xml: buildNt004(base).xml,
       elementName: 'infDPS',
       certificate,
       profile: 'rsa-sha1-c14n',
@@ -187,12 +191,12 @@ describe('buildDpsXml for a service exported to a foreign customer', () => {
 
   test('validates against DPS_v1.01.xsd', () => {
     expect(
-      validateAgainstXsd(buildDpsXml(exportInput).xml, 'DPS_v1.01.xsd', 'nt004').errors,
+      validateAgainstXsd(buildNt004(exportInput).xml, 'DPS_v1.01.xsd', 'nt004').errors,
     ).toEqual([]);
   });
 
   test('writes the foreign customer, the export group, and the IBS/CBS group', () => {
-    const { xml } = buildDpsXml(exportInput);
+    const { xml } = buildNt004(exportInput);
     expect(xml).toContain('<toma><NIF>00-0000000</NIF><xNome>Foreign Customer Inc</xNome>');
     expect(xml).toContain(
       '<endExt><cPais>US</cPais><cEndPost>99999</cEndPost><xCidade>Testville</xCidade><xEstProvReg>NY</xEstProvReg></endExt>',
@@ -209,36 +213,39 @@ describe('buildDpsXml for a service exported to a foreign customer', () => {
     );
   });
 
-  // Production keeps the NT 004 layout until 2026-11-30; produção restrita has NT 009 release 1.
+  // The v1 API keeps NT 004 in production and NT 009 v1.01 in produção restrita; NT 009 release 1 is built by layout only.
   describe('in each layout', () => {
     const production = {
       environment: 'producao' as const,
       issuedAt: new Date('2026-11-30T12:00:00Z'),
     };
     const restrictedNow = { issuedAt: new Date('2026-10-21T12:00:00Z') };
+    const release1 = (input: DpsInput) => buildDpsXmlForLayout(input, 'nt009');
 
     test.each([
       ['a domestic DPS', base],
       ['an export DPS', exportInput],
-    ])('%s validates against the schema of its layout, in both layouts', (_name, input) => {
+    ])('%s validates against the schema of its layout, in every layout', (_name, input) => {
       for (const variant of [
         { ...input, ...restrictedNow },
         { ...input, ...production },
       ]) {
-        const layout = dpsLayout(variant.environment, variant.issuedAt);
+        const layout = dpsLayout(variant.environment, variant.sefinApi);
         const { errors } = validateAgainstXsd(buildDpsXml(variant).xml, 'DPS_v1.01.xsd', layout);
         expect(errors, layout).toEqual([]);
       }
+      const { errors } = validateAgainstXsd(release1(input).xml, 'DPS_v1.01.xsd', 'nt009');
+      expect(errors).toEqual([]);
     });
 
     test('NT 009 writes finNFSe after tpEmit, and xDescServ after cNBS', () => {
-      const { xml } = buildDpsXml({ ...base, ...restrictedNow });
+      const { xml } = release1({ ...base, ...restrictedNow });
       expect(xml).toContain('<tpEmit>1</tpEmit><finNFSe>0</finNFSe><cLocEmi>');
       expect(xml).toMatch(/<cNBS>115022000<\/cNBS><xDescServ>/);
     });
 
     test('NT 009 leaves out cIndOp and gIBSCBS for an export (CST 410)', () => {
-      const { xml } = buildDpsXml({ ...exportInput, ...restrictedNow });
+      const { xml } = release1({ ...exportInput, ...restrictedNow });
       expect(xml).toContain(
         '<IBSCBS><indFinal>0</indFinal><indDest>0</indDest><valores><trib><CST>410</CST><cClassTrib>410027</cClassTrib></trib></valores></IBSCBS>',
       );
@@ -257,7 +264,7 @@ describe('buildDpsXml for a service exported to a foreign customer', () => {
           classCode: '000001',
         },
       };
-      const { xml } = buildDpsXml(domestic);
+      const { xml } = release1(domestic);
       expect(xml).toContain(
         '<IBSCBS><indFinal>0</indFinal><cIndOp>100301</cIndOp><indDest>0</indDest><valores><trib><CST>000</CST><cClassTrib>000001</cClassTrib><gIBSCBS/></trib></valores></IBSCBS>',
       );
@@ -275,7 +282,7 @@ describe('buildDpsXml for a service exported to a foreign customer', () => {
       };
       const domestic = { ...base, ibsCbs: group };
       expect(buildDpsXml({ ...domestic, ...production }).xml).not.toContain('IBSCBS');
-      const { xml } = buildDpsXml({ ...domestic, ...restrictedNow });
+      const { xml } = release1({ ...domestic, ...restrictedNow });
       expect(xml).toContain('<IBSCBS>');
       expect(validateAgainstXsd(xml, 'DPS_v1.01.xsd', 'nt009').errors).toEqual([]);
     });
@@ -292,7 +299,7 @@ describe('buildDpsXml for a service exported to a foreign customer', () => {
           classCode: '410999',
         },
       };
-      const { xml } = buildDpsXml(domestic);
+      const { xml } = release1(domestic);
       expect(xml).toContain(
         '<IBSCBS><indFinal>0</indFinal><indDest>0</indDest><valores><trib><CST>410</CST><cClassTrib>410999</cClassTrib></trib></valores></IBSCBS>',
       );
@@ -308,7 +315,7 @@ describe('buildDpsXml for a service exported to a foreign customer', () => {
       );
     });
 
-    describe('with the v1.01 switch', () => {
+    describe('in produção restrita with the v1 API (NT 009 v1.01)', () => {
       const group = {
         purpose: '0',
         finalConsumer: '0' as const,
@@ -319,7 +326,7 @@ describe('buildDpsXml for a service exported to a foreign customer', () => {
       };
 
       test('writes indDest after toma, before serv, and not in IBSCBS', () => {
-        const { xml } = buildDpsXml({ ...base, ...restrictedNow, ibsCbs: group, nt009V101: true });
+        const { xml } = buildDpsXml({ ...base, ...restrictedNow, ibsCbs: group });
         expect(xml).toMatch(/<\/toma><indDest>0<\/indDest><serv>/);
         expect(xml).toContain(
           '<IBSCBS><indFinal>0</indFinal><cIndOp>100301</cIndOp><valores><trib><CST>000</CST><cClassTrib>000001</cClassTrib><gIBSCBS/></trib></valores></IBSCBS>',
@@ -334,7 +341,6 @@ describe('buildDpsXml for a service exported to a foreign customer', () => {
           ...noCustomer,
           ...restrictedNow,
           ibsCbs: group,
-          nt009V101: true,
         });
         expect(xml).toMatch(/<\/prest><indDest>0<\/indDest><serv>/);
         expect(validateAgainstXsd(xml, 'DPS_v1.01.xsd', 'nt009v101').errors).toEqual([]);
@@ -342,13 +348,13 @@ describe('buildDpsXml for a service exported to a foreign customer', () => {
 
       test('leaves out vServMoeda of an export and keeps the rest of release 1', () => {
         const input = { ...exportInput, ...restrictedNow };
-        const release1 = buildDpsXml(input).xml;
-        const v101 = buildDpsXml({ ...input, nt009V101: true }).xml;
+        const release1Xml = release1(input).xml;
+        const v101 = buildDpsXml(input).xml;
         expect(v101).not.toContain('vServMoeda');
         expect(v101).toContain('<tpMoeda>220</tpMoeda><mecAFComexP>');
         const changed = (xml: string) =>
           xml.replaceAll('<indDest>0</indDest>', '').replace(/<vServMoeda>[^<]*<\/vServMoeda>/, '');
-        expect(changed(v101)).toBe(changed(release1));
+        expect(changed(v101)).toBe(changed(release1Xml));
         expect(validateAgainstXsd(v101, 'DPS_v1.01.xsd', 'nt009v101').errors).toEqual([]);
       });
 
@@ -369,15 +375,13 @@ describe('buildDpsXml for a service exported to a foreign customer', () => {
           ...restrictedNow,
           service,
           ibsCbs: group,
-          nt009V101: true,
         });
         expect(xml).toContain('<obra>');
         expect(validateAgainstXsd(xml, 'DPS_v1.01.xsd', 'nt009v101').errors).toEqual([]);
       });
 
-      test('changes nothing before the NT 009 date', () => {
-        const input = { ...base, ...production, ibsCbs: group };
-        expect(buildDpsXml({ ...input, nt009V101: true }).xml).toBe(buildDpsXml(input).xml);
+      test('production with the v1 API keeps NT 004, with no IBSCBS for a domestic DPS', () => {
+        expect(buildDpsXml({ ...base, ...production, ibsCbs: group }).xml).not.toContain('IBSCBS');
       });
     });
   });

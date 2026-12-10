@@ -12,6 +12,7 @@ const base: CancelEventInput = {
   accessKey,
   reason: '1',
   justification: 'Valor informado com erro na emissão',
+  sefinApi: 'v1',
 };
 
 test('builds a pedRegEvento that validates against the XSD', () => {
@@ -38,6 +39,18 @@ test('accepts an access key with an alphanumeric CNPJ', () => {
   ).toEqual([]);
 });
 
+// NT 009 v1.02: positions 41 to 44 are a random alphanumeric code.
+function newFormatKey(): string {
+  return '411370022' + '12345678000195' + '0'.repeat(22) + 'A1B2' + '7';
+}
+
+test('accepts a 1.02 access key with letters in the random code', () => {
+  expect(newFormatKey()).toHaveLength(50);
+  expect(buildCancelEventXml({ ...base, accessKey: newFormatKey() }).id).toBe(
+    `PRE${newFormatKey()}101101`,
+  );
+});
+
 test.each([
   ['a short justification', { justification: 'curto demais' }],
   ['a long justification', { justification: 'x'.repeat(256) }],
@@ -48,4 +61,17 @@ test.each([
   ],
 ])('rejects %s', (_label, override) => {
   expect(() => buildCancelEventXml({ ...base, ...override })).toThrow(RangeError);
+});
+
+test.each([
+  ['an old-format key', accessKey],
+  ['a new-format key', newFormatKey()],
+])('builds a 1.02 cancel event for v2 with %s', (_label, key) => {
+  const { xml } = buildCancelEventXml({ ...base, accessKey: key, sefinApi: 'v2' });
+  expect(xml).toContain('versao="1.02"');
+  expect(validateAgainstXsd(xml, 'pedRegEvento_v1.02.xsd', 'nt009v102').errors).toEqual([]);
+});
+
+test('keeps versao 1.01 for v1', () => {
+  expect(buildCancelEventXml(base).xml).toContain('versao="1.01"');
 });

@@ -1,5 +1,6 @@
 export { buildDpsId } from './dps/buildDpsId';
-export { buildDpsXml, NFSE_NAMESPACE, SCHEMA_VERSION } from './dps/buildDpsXml';
+export { buildDpsXml, buildDpsXmlForLayout, NFSE_NAMESPACE } from './dps/buildDpsXml';
+export { schemaVersion } from './dps/layout';
 export type { Address, DpsInput, Environment, ForeignAddress, ForeignTrade } from './dps/types';
 export { escapeXml } from './xml/escapeXml';
 export {
@@ -30,6 +31,7 @@ export { buildCancelEventXml } from './events/buildCancelEventXml';
 export type { CancelEventInput, CancelReason } from './events/buildCancelEventXml';
 export { createMtlsDispatcher } from './http/createMtlsDispatcher';
 export { ENDPOINTS } from './http/endpoints';
+export type { NacionalUrls } from './http/endpoints';
 export { gunzipBase64, gzipBase64 } from './http/gzipBase64';
 export { isDuplicateDps, NacionalClient, NacionalHttpError } from './http/NacionalClient';
 export { NacionalIssuer } from './NacionalIssuer';

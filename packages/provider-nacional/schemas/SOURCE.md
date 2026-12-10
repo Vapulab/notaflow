@@ -18,12 +18,20 @@ The produção restrita schemas of NT 009 release 1 (still version 1.01, new lay
 
 ## nt009v101/
 
-The produção restrita schemas of NT 009 v1.01 (release 2, still version 1.01): `indDest` (required) and `dest` sit in `infDPS` after `toma`, not in IBSCBS. `src/dps/layout.ts` picks them from the NT 009 date when `NFSE_NT009_V101=true`.
+The produção restrita schemas of NT 009 v1.01 (release 2, still version 1.01): `indDest` (required) and `dest` sit in `infDPS` after `toma`, not in IBSCBS. `src/dps/layout.ts` picks them for produção restrita with the v1 API.
 
 - URL: https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/producao-restrita/esquemas-xsd-producao-restrita-20261124.zip
 - SHA-256 of the zip: `1ca83c1a7929f6d5684c9a17700fe3d3a375e4ea12b7ccb832bfc369768902c0`
 - Downloaded: 2026-11-30
 - Layout annex: https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/anexovi-leiautesrn_rtc_ibscbs-v1-04-01-nt009.xlsx
+- Files are copied unchanged.
+
+## nt009v102/
+
+The layout 1.02 schemas (`versao="1.02"`) of the Sefin v2 API: the `nt009v101` element structure with a new version pattern and access key pattern. `src/dps/layout.ts` picks them when the invoice goes to the v2 API.
+
+- File: `esquemas-xsd-v1.02-20261208.zip`, folder `1.02/` (gov.br documentação técnica; `esquemas-xsd-producao-restrita-20261208.zip` has the same files)
+- Downloaded: 2026-12-08
 - Files are copied unchanged.
 
 ## Anexo VIII
