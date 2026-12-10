@@ -25,6 +25,7 @@ import {
   DateInput,
   Field,
   FORM_CLASSES,
+  Input,
   SECTION_TITLE_CLASSES,
   Select,
   Spinner,
@@ -42,6 +43,7 @@ interface Form {
   foreign: string;
   description: string;
   customerId: string;
+  nbs?: string;
 }
 
 const SAME_CUSTOMER = '';
@@ -110,6 +112,7 @@ function IssueFlow(props: {
 
   const brlCents = parseCents(form.brl);
   const foreignCents = draft.foreign ? parseCents(form.foreign) : null;
+  const nbs = draft.nbsMissing ? (form.nbs ?? '').replace(/\D/g, '') : '';
   const valid =
     brlCents !== null &&
     brlCents > 0 &&
@@ -117,7 +120,8 @@ function IssueFlow(props: {
     (!draft.foreign ||
       (foreignCents !== null && foreignCents > 0 && rate !== null && !rateLoading)) &&
     form.competence !== '' &&
-    form.description.trim() !== '';
+    form.description.trim() !== '' &&
+    (nbs === '' || /^\d{9}$/.test(nbs));
   const set = (field: keyof Form) => (value: string) => setForm((f) => ({ ...f, [field]: value }));
   const chosen = customers.find((c) => c.id === form.customerId);
   const customerName = chosen?.name ?? draft.customer?.name ?? '';
@@ -178,6 +182,7 @@ function IssueFlow(props: {
       ...(foreignCents ? { foreignAmountCents: foreignCents } : {}),
       description: form.description.trim(),
       ...(form.customerId ? { customerId: form.customerId } : {}),
+      ...(nbs ? { nbsCode: nbs } : {}),
     });
   }
 
@@ -212,6 +217,7 @@ function IssueFlow(props: {
         : []),
       { label: 'Descrição', before: draft.description, after: form.description.trim() },
       { label: 'Tomador', before: draft.customer?.name ?? '', after: customerName },
+      ...(draft.nbsMissing ? [{ label: 'NBS', before: '', after: nbs }] : []),
     ];
     return (
       <Layout title="Revisar a nota" accountId={accountId}>
@@ -322,6 +328,26 @@ function IssueFlow(props: {
             ))}
           </Select>
         </Field>
+        {draft.nbsMissing && (
+          <>
+            <Alert variant="warning">
+              A nota-modelo não tem o código NBS. A partir de 28/12/2026 a Receita recusa nota sem
+              NBS de empresa fora do Simples Nacional. Informe o NBS do serviço (9 dígitos; seu
+              contador sabe qual é).
+            </Alert>
+            <Field label="NBS">
+              <Input
+                inputMode="numeric"
+                maxLength={12}
+                value={form.nbs ?? ''}
+                onChange={(e) => set('nbs')(e.target.value)}
+              />
+            </Field>
+            {nbs !== '' && !/^\d{9}$/.test(nbs) && (
+              <p className="text-sm text-danger">O NBS tem 9 dígitos.</p>
+            )}
+          </>
+        )}
         {draft.workSite && (
           <p className="text-sm text-muted">Obra: {formatWorkSite(draft.workSite)}</p>
         )}
