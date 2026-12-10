@@ -4,6 +4,14 @@ import { NfseParseError } from '../xml/readXml';
 import { parseNfseXml } from './parseNfseXml';
 
 describe('parseNfseXml', () => {
+  test('reads a 1.02 NFS-e with emitRepres', () => {
+    const invoice = parseNfseXml(readFixture('nfse-1.02-emitRepres.xml'));
+    expect(invoice.accessKey).toBe('411370022123456780001950000000000000000000000A1B27');
+    expect(invoice.number).toBe('42');
+    expect(invoice.provider.cnpj).toBe('12345678000195');
+    expect(invoice.amounts.serviceCents).toBe(150000);
+  });
+
   test('reads a domestic invoice', () => {
     const xml = readFixture('NFSE_DOMESTIC.xml');
     expect(parseNfseXml(xml)).toEqual({

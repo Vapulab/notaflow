@@ -162,7 +162,11 @@ export function emitterRoutes(
       if (material.cnpj !== emitter.cnpj) throw new HttpError(400, 'cnpj_mismatch');
       try {
         await deps
-          .providerFactory({ environment: emitter.environment, certificate: material })
+          .providerFactory({
+            environment: emitter.environment,
+            sefinApi: 'v1',
+            certificate: material,
+          })
           .checkConnection(emitter.municipality);
       } catch (error) {
         throw new HttpError(

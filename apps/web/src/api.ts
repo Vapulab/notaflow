@@ -259,6 +259,8 @@ export interface Draft {
   customer: Party | null;
   foreign: { currency: string; currencyCode: string; amountCents: number } | null;
   workSite?: WorkSite | null;
+  // Outside the Simples and without an NBS: the Sefin v2 refuses the copy until one is typed.
+  nbsMissing?: boolean;
 }
 
 // The obra group of the DPS; propertyRegistration is inscImobFisc.

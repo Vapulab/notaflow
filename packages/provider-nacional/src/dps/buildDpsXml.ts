@@ -2,26 +2,32 @@ import { escapeXml } from '../xml/escapeXml';
 import { centsToDecimal, formatBrasiliaDateTime } from '../xml/formatters';
 import { buildDpsId } from './buildDpsId';
 import { isDomestic } from './isDomestic';
-import { type DpsLayout, dpsLayout } from './layout';
+import { type DpsLayout, dpsLayout, isV101Shape, schemaVersion } from './layout';
 import type { Address, DpsInput, ForeignAddress, ForeignTrade, WorkSite } from './types';
 
 export const NFSE_NAMESPACE = 'http://www.sped.fazenda.gov.br/nfse';
-export const SCHEMA_VERSION = '1.01';
 const UNTAXED_CST = new Set(['400', '410', '820']);
 
 // Element order follows tiposComplexos_v1.01.xsd of each layout; the XSD tests fail on any reorder.
 export function buildDpsXml(input: DpsInput): { id: string; xml: string } {
+  return buildDpsXmlForLayout(input, dpsLayout(input.environment, input.sefinApi));
+}
+
+// Only tests reach the layouts no API picks any more (nt009).
+export function buildDpsXmlForLayout(
+  input: DpsInput,
+  layout: DpsLayout,
+): { id: string; xml: string } {
   const id = buildDpsId({
     municipality: input.emitterMunicipality,
     cnpj: input.provider.cnpj,
     series: input.series,
     number: input.number,
   });
-  const layout = dpsLayout(input.environment, input.issuedAt, input.nt009V101, input.nt009From);
   const nt009 = layout !== 'nt004';
 
   const xml =
-    `<DPS xmlns="${NFSE_NAMESPACE}" versao="${SCHEMA_VERSION}">` +
+    `<DPS xmlns="${NFSE_NAMESPACE}" versao="${schemaVersion(layout)}">` +
     `<infDPS Id="${id}">` +
     tag('tpAmb', input.environment === 'producao' ? '1' : '2') +
     tag('dhEmi', formatBrasiliaDateTime(input.issuedAt)) +
@@ -36,7 +42,7 @@ export function buildDpsXml(input: DpsInput): { id: string; xml: string } {
     provider(input) +
     customer(input) +
     // NT 009 v1.01 moves indDest from IBSCBS to infDPS and makes it required; 0 is the customer itself.
-    (layout === 'nt009v101' ? tag('indDest', input.ibsCbs?.destination ?? '0') : '') +
+    (isV101Shape(layout) ? tag('indDest', input.ibsCbs?.destination ?? '0') : '') +
     service(input, layout) +
     amounts(input) +
     ibsCbs(input, layout) +
@@ -124,7 +130,7 @@ function foreignTrade(f: ForeignTrade, layout: DpsLayout): string {
     tag('vincPrest', f.providerLink) +
     tag('tpMoeda', f.currency) +
     // NT 009 v1.01 drops vServMoeda; nFatura and vFatura are for service imports only.
-    (layout === 'nt009v101' ? '' : tag('vServMoeda', centsToDecimal(f.amountInCurrencyCents))) +
+    (isV101Shape(layout) ? '' : tag('vServMoeda', centsToDecimal(f.amountInCurrencyCents))) +
     tag('mecAFComexP', f.providerSupport) +
     tag('mecAFComexT', f.customerSupport) +
     tag('movTempBens', f.temporaryGoods) +
@@ -185,6 +191,8 @@ function ibsCbs(input: DpsInput, layout: DpsLayout): string {
   const g = input.ibsCbs;
   // NT 004 production output of a domestic invoice stays as it was: no group. Any export sign keeps its group.
   if (!g || (layout === 'nt004' && isDomestic(input))) return '';
+  // The v2 refuses IBS/CBS without an NBS (E0322); the Simples owes no IBS/CBS group until 2027, as the portal sends.
+  if (layout === 'nt009v102' && !input.service.nbsCode && input.provider.simplesNacional !== '1') return '';
   const classification = tag('CST', g.cst) + tag('cClassTrib', g.classCode);
   // NT 009, 2.16: CST 400, 410, and 820 have no IBS/CBS due, so no cIndOp (E0859) and no gIBSCBS (E0961).
   const due = !UNTAXED_CST.has(g.cst);
@@ -193,7 +201,7 @@ function ibsCbs(input: DpsInput, layout: DpsLayout): string {
     (layout === 'nt004' ? tag('finNFSe', g.purpose) : '') +
     tag('indFinal', g.finalConsumer) +
     (layout === 'nt004' || due ? tag('cIndOp', g.operationCode) : '') +
-    (layout === 'nt009v101' ? '' : tag('indDest', g.destination)) +
+    (isV101Shape(layout) ? '' : tag('indDest', g.destination)) +
     (layout === 'nt004'
       ? `<valores><trib><gIBSCBS>${classification}</gIBSCBS></trib></valores>`
       : `<valores><trib>${classification}${due ? '<gIBSCBS/>' : ''}</trib></valores>`) +

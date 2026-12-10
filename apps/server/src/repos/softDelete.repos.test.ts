@@ -108,6 +108,7 @@ test('a removed invoice disappears from lists, lookups, and the issue state', ()
     serviceCode: '010101',
     environment: 'producao',
     templateOf: null,
+    sefinApi: 'v1' as const,
     idempotencyKey: 'key-1',
   });
   softDelete(db, invoices, id, a);

@@ -1,0 +1,1 @@
+ALTER TABLE `invoices` ADD `sefin_api` text;

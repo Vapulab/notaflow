@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import type { AccountContext, Environment, ProviderEvent, ProviderInvoice } from '@notaflow/core';
+import type {
+  AccountContext,
+  Environment,
+  ProviderEvent,
+  ProviderInvoice,
+  SefinApi,
+} from '@notaflow/core';
 import {
   and,
   asc,
@@ -246,6 +252,7 @@ export class InvoiceRepository {
         sefinMessages: invoices.sefinMessages,
         templateOf: invoices.templateOf,
         customerEmailedAt: invoices.customerEmailedAt,
+        sefinApi: invoices.sefinApi,
       })
       .from(invoices)
       .innerJoin(emitters, eq(emitters.id, invoices.emitterId))
@@ -407,6 +414,8 @@ export class InvoiceRepository {
       templateOf: string | null;
       issueTemplate?: string;
       idempotencyKey?: string;
+      sefinApi: SefinApi;
+      nbsCode?: string;
     },
   ): string {
     this.requireEmitter(ctx, input.emitterId);
@@ -538,6 +547,8 @@ export class InvoiceRepository {
           description: invoices.description,
           customerId: invoices.customerId,
           customerDocument: invoices.customerDocument,
+          sefinApi: invoices.sefinApi,
+          nbsCode: invoices.nbsCode,
         })
         .from(invoices)
         .innerJoin(emitters, eq(emitters.id, invoices.emitterId))

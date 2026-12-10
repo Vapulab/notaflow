@@ -12,7 +12,14 @@ import {
 
 export type DpsTemplate = Omit<
   DpsInput,
-  'environment' | 'issuedAt' | 'appVersion' | 'series' | 'number' | 'competence' | 'amounts'
+  | 'environment'
+  | 'issuedAt'
+  | 'appVersion'
+  | 'series'
+  | 'number'
+  | 'competence'
+  | 'amounts'
+  | 'sefinApi'
 > & { serviceCents: number };
 
 type Provider = DpsInput['provider'];

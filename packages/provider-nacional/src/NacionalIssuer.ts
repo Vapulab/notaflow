@@ -8,6 +8,7 @@ import type {
   NewInvoiceInput,
   ProviderEvent,
   ProviderInvoice,
+  SefinApi,
 } from '@notaflow/core';
 import { NodeSigner } from '@notaflow/signer-node';
 import { buildDpsId } from './dps/buildDpsId';
@@ -30,10 +31,16 @@ export class NacionalIssuer implements InvoiceIssuer {
       certificate: CertificateMaterial;
       environment: Environment;
       appVersion: string;
-      nt009V101?: boolean;
-      nt009From?: Date;
+      sefinApi: SefinApi;
     },
-  ) {}
+  ) {
+    // A mismatch would post one layout to the other API.
+    if (deps.client.sefinApi !== deps.sefinApi) {
+      throw new Error(
+        `Issuer API ${deps.sefinApi} does not match client API ${deps.client.sefinApi}`,
+      );
+    }
+  }
 
   buildTemplate(input: NewInvoiceInput): string {
     return JSON.stringify({ version: BUILT_TEMPLATE_VERSION, template: buildTemplate(input) });
@@ -57,12 +64,9 @@ export class NacionalIssuer implements InvoiceIssuer {
         ...request,
         environment: this.deps.environment,
         appVersion: this.deps.appVersion,
+        sefinApi: this.deps.sefinApi,
       });
-      const dps = buildDpsXml({
-        ...input,
-        ...(this.deps.nt009V101 ? { nt009V101: true } : {}),
-        ...(this.deps.nt009From ? { nt009From: this.deps.nt009From } : {}),
-      });
+      const dps = buildDpsXml(input);
       id = dps.id;
       signed = await this.signer.sign({
         xml: dps.xml,
@@ -109,6 +113,7 @@ export class NacionalIssuer implements InvoiceIssuer {
       accessKey,
       reason,
       justification,
+      sefinApi: this.deps.sefinApi,
     });
     const signed = await this.signer.sign({
       xml,

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { readFixture } from '../../test/fixtures';
 import { validateAgainstXsd } from '../../test/xsd';
-import { buildDpsXml } from '../dps/buildDpsXml';
+import { buildDpsXml, buildDpsXmlForLayout } from '../dps/buildDpsXml';
 import { ibsCbsDefaults } from '../rules/ibsCbsDefaults';
 import { applyTemplate } from './applyTemplate';
 import { readTemplate } from './readTemplate';
@@ -23,6 +23,7 @@ const request = {
   competence: '2026-10-21',
   environment: 'producao_restrita' as const,
   appVersion: 'notaflow-test',
+  sefinApi: 'v1' as const,
 };
 
 test('a copy with the same amount keeps the retained INSS', () => {
@@ -53,7 +54,7 @@ test('a stored NT 004 domestic invoice gets the default group under NT 009, vali
     destination: '0',
     cst: '000',
   });
-  const { xml } = buildDpsXml(input);
+  const { xml } = buildDpsXmlForLayout(input, 'nt009');
   expect(xml).toContain('<IBSCBS>');
   expect(validateAgainstXsd(xml, 'DPS_v1.01.xsd', 'nt009').errors).toEqual([]);
 });
@@ -121,10 +122,22 @@ test('an export copy without comExt gets no domestic group under NT 009', () => 
   expect(stored.service.foreignTrade).toBeUndefined();
   const input = applyTemplate(stored, { ...request, serviceCents: stored.serviceCents });
   expect(input.ibsCbs).toBeUndefined();
-  const nt009 = buildDpsXml(input).xml;
+  const nt009 = buildDpsXmlForLayout(input, 'nt009').xml;
   expect(nt009).not.toContain('<IBSCBS>');
   const base = buildDpsXml(
     applyTemplate(stored, { ...nt004Now, serviceCents: stored.serviceCents }),
   ).xml;
   expect(base).not.toContain('IBSCBS');
+});
+
+test('a copy takes the NBS of the request when the template has none', () => {
+  const input = applyTemplate(template, { ...request, serviceCents: 100000, nbsCode: '115022000' });
+  expect(input.service.nbsCode).toBe('115022000');
+});
+
+test('a copy without an NBS in the request keeps the NBS of the template', () => {
+  const withNbs = { ...template, service: { ...template.service, nbsCode: '120011100' } };
+  expect(applyTemplate(withNbs, { ...request, serviceCents: 100000 }).service.nbsCode).toBe(
+    '120011100',
+  );
 });

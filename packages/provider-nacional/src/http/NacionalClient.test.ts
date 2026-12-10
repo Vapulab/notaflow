@@ -44,13 +44,49 @@ test('the urls option sends requests to another host', async () => {
   const local = new NacionalClient({
     environment: 'producao_restrita',
     dispatcher: agent,
-    urls: { sefin: 'http://127.0.0.1:4010/SefinNacional', adn: 'http://127.0.0.1:4010/adn' },
+    urls: {
+      sefin: { v1: 'http://127.0.0.1:4010/SefinNacional', v2: 'http://127.0.0.1:4010/v2' },
+      adn: 'http://127.0.0.1:4010/adn',
+    },
   });
   agent
     .get('http://127.0.0.1:4010')
     .intercept({ path: '/adn/parametrizacao/3550308/convenio', method: 'GET' })
     .reply(200, { mensagem: 'ok' });
   expect(await local.checkConvenio('3550308')).toEqual({ mensagem: 'ok' });
+});
+
+test('sends issue, DPS lookup, NFS-e read and event to the v2 base when sefinApi is v2', async () => {
+  const v2 = new NacionalClient({
+    environment: 'producao_restrita',
+    dispatcher: agent,
+    sefinApi: 'v2',
+    urls: {
+      sefin: { v1: 'https://f/SefinNacional', v2: 'https://f/v2' },
+      adn: 'https://f/adn',
+    },
+  });
+  const pool = agent.get('https://f');
+  pool
+    .intercept({ path: '/v2/nfse', method: 'POST' })
+    .reply(201, { chaveAcesso: KEY, nfseXmlGZipB64: gzipBase64('<NFSe/>') });
+  pool.intercept({ path: `/v2/dps/${DPS_ID}`, method: 'GET' }).reply(200, { chaveAcesso: KEY });
+  pool
+    .intercept({ path: `/v2/nfse/${KEY}`, method: 'GET' })
+    .reply(200, { nfseXmlGZipB64: gzipBase64('<NFSe/>') });
+  pool
+    .intercept({ path: `/v2/nfse/${KEY}/eventos`, method: 'POST' })
+    .reply(201, { eventoXmlGZipB64: gzipBase64('<evento/>') });
+  pool
+    .intercept({ path: DFE_PATH(0).replace('/contribuintes', '/adn/contribuintes'), method: 'GET' })
+    .reply(200, { StatusProcessamento: 'NENHUM_DOCUMENTO_LOCALIZADO' });
+
+  expect((await v2.issue('<DPS/>')).kind).toBe('issued');
+  expect(await v2.findByDpsId(DPS_ID)).toEqual({ kind: 'found', accessKey: KEY });
+  expect(await v2.getNfse(KEY)).toBe('<NFSe/>');
+  expect((await v2.registerEvent(KEY, '<pedRegEvento/>')).kind).toBe('registered');
+  await v2.fetchDfe(0, '12345678000195');
+  agent.assertNoPendingInterceptors();
 });
 
 describe('mTLS handshake', () => {

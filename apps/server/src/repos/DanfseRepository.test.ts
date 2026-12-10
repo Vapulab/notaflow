@@ -67,6 +67,7 @@ describe('the invoice writers', () => {
       serviceCode: '010101',
       environment: 'producao_restrita',
       templateOf: null,
+      sefinApi: 'v1' as const,
     });
     expect(row(id)?.pdfStatus).toBeNull();
     invoiceRepo.markIssued(a, id, providerInvoice());

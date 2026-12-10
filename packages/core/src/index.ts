@@ -7,6 +7,7 @@ export type {
   PartyDocument,
   ProviderEvent,
   ProviderInvoice,
+  SefinApi,
 } from './domain/ProviderInvoice';
 export type { AccountContext, AccountRole, AdminContext } from './domain/Tenancy';
 export type { CertificateStore } from './ports/CertificateStore';

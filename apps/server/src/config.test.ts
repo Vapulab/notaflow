@@ -70,7 +70,7 @@ test('the fake URL becomes the Sefin and ADN base URLs', () => {
     NACIONAL_FAKE_URL: 'http://127.0.0.1:4010',
   });
   expect(config.nacionalUrls).toEqual({
-    sefin: 'http://127.0.0.1:4010/SefinNacional',
+    sefin: { v1: 'http://127.0.0.1:4010/SefinNacional', v2: 'http://127.0.0.1:4010/v2' },
     adn: 'http://127.0.0.1:4010/adn',
   });
 });
@@ -166,26 +166,6 @@ test('SIGNUP_OPEN is true or false, closed by default; the per-IP limit is 1 to 
   );
 });
 
-test('NFSE_NT009_V101 is true or false, off by default', () => {
-  expect(loadConfig(base).nt009V101).toBe(false);
-  expect(loadConfig({ ...base, NFSE_NT009_V101: 'true' }).nt009V101).toBe(true);
-  expect(problemsOf({ ...base, NFSE_NT009_V101: 'yes' })).toContain(
-    'NFSE_NT009_V101 must be true or false',
-  );
-});
-
-test('NFSE_NT009_FROM is a date and time with offset, unset by default', () => {
-  expect(loadConfig(base).nt009From).toBeNull();
-  expect(
-    loadConfig({ ...base, NFSE_NT009_FROM: '2026-12-14T00:00:00-03:00' }).nt009From?.toISOString(),
-  ).toBe('2026-12-14T03:00:00.000Z');
-  for (const bad of ['2026-12-14', 'amanhã', '2026-12-14T00:00:00']) {
-    expect(problemsOf({ ...base, NFSE_NT009_FROM: bad })).toContain(
-      'NFSE_NT009_FROM must be a date and time with offset, as 2026-12-07T00:00:00-03:00',
-    );
-  }
-});
-
 test('MAIL_FROM can be replaced', () => {
   expect(loadConfig({ ...base, MAIL_FROM: 'Teste <t@example.com>' }).mail.from).toBe(
     'Teste <t@example.com>',
@@ -219,16 +199,36 @@ test('production needs an https APP_ORIGIN, so the session cookie is Secure', ()
   ).toEqual([]);
 });
 
+test('a project token is refused as the PostHog flags key', () => {
+  expect(
+    problemsOf({ ...base, POSTHOG_TOKEN: 'phc_a', POSTHOG_FEATURE_FLAGS_KEY: 'phc_a' }),
+  ).toContain('POSTHOG_FEATURE_FLAGS_KEY must be a secret key (phs_), not a project token (phc_)');
+});
+
+test('the PostHog flags key needs the PostHog token', () => {
+  expect(problemsOf({ ...base, POSTHOG_FEATURE_FLAGS_KEY: 'phs_x' })).toContain(
+    'POSTHOG_FEATURE_FLAGS_KEY needs POSTHOG_TOKEN',
+  );
+  expect(
+    problemsOf({ ...base, POSTHOG_TOKEN: 'phc_a', POSTHOG_FEATURE_FLAGS_KEY: 'phs_x' }),
+  ).toEqual([]);
+});
+
 test('PostHog is on only with a token, at the US host unless told otherwise', () => {
   expect(loadConfig(base).posthog).toBeNull();
   expect(loadConfig({ ...base, POSTHOG_TOKEN: 'phc_test' }).posthog).toEqual({
     token: 'phc_test',
     host: 'https://us.i.posthog.com',
+    featureFlagsKey: null,
   });
   expect(
     loadConfig({ ...base, POSTHOG_TOKEN: 'phc_test', POSTHOG_HOST: 'https://eu.i.posthog.com' })
       .posthog,
-  ).toEqual({ token: 'phc_test', host: 'https://eu.i.posthog.com' });
+  ).toEqual({ token: 'phc_test', host: 'https://eu.i.posthog.com', featureFlagsKey: null });
+  expect(
+    loadConfig({ ...base, POSTHOG_TOKEN: 'phc_test', POSTHOG_FEATURE_FLAGS_KEY: 'phs_x' }).posthog
+      ?.featureFlagsKey,
+  ).toBe('phs_x');
 });
 
 test('the metrics listener is on port 9464 unless told otherwise; 0 turns it off', () => {

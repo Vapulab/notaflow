@@ -6,6 +6,7 @@ import type { Dispatcher } from 'undici';
 import type { ReportRunner } from '../src/reports/ReportRunner';
 import type { DanfseQueue } from '../src/danfse/queue';
 import type { ErrorReporter } from '../src/observability/errors';
+import type { SefinApiFlags } from '../src/flags/sefinApiFlags';
 import type { ExchangeRateSource } from '../src/exchange/ptax';
 import { eq } from 'drizzle-orm';
 import { buildApp } from '../src/app';
@@ -55,6 +56,8 @@ export async function createTestApp(
     mailId?: (message: MailMessage) => string | undefined;
     policyNotice?: PolicyNotice | null;
     unsuppress?: Unsuppress;
+    // The Sefin API flag per account; without it every invoice goes to v1, as with no PostHog key.
+    sefinApiFlags?: SefinApiFlags;
   } = {},
 ): Promise<TestApp> {
   const fake = await startFakeNacional();
@@ -67,7 +70,7 @@ export async function createTestApp(
     AUTH_MODE: 'session',
     BETTER_AUTH_SECRET: 'test-secret-'.repeat(4),
     SIGNUP_OPEN: 'true',
-    NACIONAL_FAKE_URL: fake.urls.sefin.replace('/SefinNacional', ''),
+    NACIONAL_FAKE_URL: fake.urls.sefin.v1.replace('/SefinNacional', ''),
     ...options.env,
   });
   const mail: MailMessage[] = [];
@@ -105,6 +108,7 @@ export async function createTestApp(
     ...(options.errorReporter ? { errorReporter: options.errorReporter } : {}),
     ...(options.cnpjDispatcher ? { cnpjDispatcher: options.cnpjDispatcher } : {}),
     ...(options.unsuppress ? { unsuppress: options.unsuppress } : {}),
+    ...(options.sefinApiFlags ? { sefinApiFlags: options.sefinApiFlags } : {}),
     // A fixed PTAX of 5.0000 unless a test brings its own; the real one is a network call.
     exchangeRate:
       options.exchangeRate ??
@@ -119,12 +123,7 @@ export async function createTestApp(
     // Production waits 1, 5, and 15 seconds; a test would hit its own timeout.
     syncRetryDelaysMs: [0, 0],
     // A short Sefin timeout, so the fake's delay scenario turns into an uncertain result.
-    issuerFactory: nacionalIssuerFactory(
-      config.nacionalUrls,
-      300,
-      config.nt009V101,
-      config.nt009From ?? undefined,
-    ),
+    issuerFactory: nacionalIssuerFactory(config.nacionalUrls, 300),
   });
   await app.ready();
 

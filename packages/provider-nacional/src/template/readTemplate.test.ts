@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { readFixture } from '../../test/fixtures';
-import { buildDpsXml } from '../dps/buildDpsXml';
+import { buildDpsXmlForLayout } from '../dps/buildDpsXml';
 import { readTemplate, TemplateUnsupportedError } from './readTemplate';
 
 const full = readFixture('NFSE_EXPORT_FULL.xml');
@@ -69,16 +69,20 @@ describe('readTemplate', () => {
   test('round trip: the template rebuilds the same infDPS', () => {
     const template = readTemplate(full);
     const { serviceCents, ...rest } = template;
-    const { xml } = buildDpsXml({
-      ...rest,
-      environment: 'producao_restrita',
-      issuedAt: new Date('2026-09-02T16:12:54Z'),
-      appVersion: 'notaflow-test',
-      series: '900',
-      number: 6,
-      competence: '2026-08-31',
-      amounts: { serviceCents },
-    });
+    const { xml } = buildDpsXmlForLayout(
+      {
+        ...rest,
+        environment: 'producao_restrita',
+        sefinApi: 'v1',
+        issuedAt: new Date('2026-09-02T16:12:54Z'),
+        appVersion: 'notaflow-test',
+        series: '900',
+        number: 6,
+        competence: '2026-08-31',
+        amounts: { serviceCents },
+      },
+      'nt004',
+    );
     expect(full).toContain(xml.replace(/^<DPS xmlns="[^"]+" versao="1\.01">/, ''));
   });
 

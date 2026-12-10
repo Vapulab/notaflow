@@ -1,13 +1,13 @@
 import { isDomestic } from '../dps/isDomestic';
 import { ibsCbsDefaults } from '../rules/ibsCbsDefaults';
 import { percentText } from '../rules/simplesBands';
-import type { InvoiceParty, IssueRequest, PartyAddress } from '@notaflow/core';
+import type { InvoiceParty, IssueRequest, PartyAddress, SefinApi } from '@notaflow/core';
 import type { Address, DpsInput, Environment, ForeignAddress } from '../dps/types';
 import type { DpsTemplate } from './readTemplate';
 
 export function applyTemplate(
   template: DpsTemplate,
-  request: IssueRequest & { environment: Environment; appVersion: string },
+  request: IssueRequest & { environment: Environment; appVersion: string; sefinApi: SefinApi },
 ): DpsInput {
   const { serviceCents: templateAmount, ...copy } = template;
   // The Sefin accepts a zero amount (Stage 0 Results), so the app refuses it.
@@ -45,6 +45,7 @@ export function applyTemplate(
     environment: request.environment,
     issuedAt: request.issuedAt,
     appVersion: request.appVersion,
+    sefinApi: request.sefinApi,
     series: request.series,
     number: request.number,
     competence: request.competence,
@@ -52,6 +53,7 @@ export function applyTemplate(
     service: {
       ...copy.service,
       ...(request.description ? { description: request.description } : {}),
+      ...(request.nbsCode ? { nbsCode: request.nbsCode } : {}),
       ...(foreignTrade && request.foreignAmountCents
         ? { foreignTrade: { ...foreignTrade, amountInCurrencyCents: request.foreignAmountCents } }
         : {}),

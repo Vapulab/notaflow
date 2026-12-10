@@ -33,6 +33,7 @@ export async function cancelInvoice(accessKey: string): Promise<EventResult> {
     accessKey,
     reason: '1',
     justification: 'Teste de cancelamento do spike NotaFlow',
+    sefinApi: 'v1',
   });
   const signed = await nodeSigner.sign({
     xml,

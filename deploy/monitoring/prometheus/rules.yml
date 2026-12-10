@@ -51,6 +51,14 @@ groups:
         annotations:
           summary: 'NotaFlow: {{ $value | humanize }} invoice attempts ended {{ $labels.result }} in 15 minutes'
 
+      - alert: FeatureFlagFallback
+        expr: sum(increase(feature_flag_fallback_total{job="notaflow"}[10m])) > 0
+        # One fallback at boot, before the first poll, is normal; only a sustained growth alerts.
+        for: 10m
+        labels: { severity: warning, service: notaflow, module: flags }
+        annotations:
+          summary: 'NotaFlow: the Sefin API flag answered v1 on a fallback in the last 10 minutes; check the PostHog key and the flag rules'
+
       - alert: SyncStale
         expr: time() - sync_last_success_timestamp_seconds > 2 * 3600
         labels: { severity: warning, service: notaflow, module: sync }

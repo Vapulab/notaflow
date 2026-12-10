@@ -276,3 +276,47 @@ test('a copy of an invoice with the obra group shows the work site', async () =>
   renderWithMe(<IssuePage accountId="acc" invoiceId="inv1" />, meFor('admin'));
   expect(await screen.findByText('Obra: CNO/CEI CNO-1')).toBeTruthy();
 });
+
+const domestic = {
+  ...base,
+  '/api/accounts/acc/invoices/inv1/draft': {
+    ...draft,
+    customer: { document: { type: 'CNPJ', value: '98765432000110' }, name: 'Cliente Ltda' },
+    foreign: null,
+    nbsMissing: true,
+  },
+  '/api/accounts/acc/invoices/issue': { error: 'sefin_unavailable' },
+};
+
+test('a copy without an NBS outside the Simples warns and sends the typed NBS', async () => {
+  const calls = stubApi(domestic);
+  renderWithMe(<IssuePage accountId="acc" invoiceId="inv1" />, meFor('admin'));
+  const user = userEvent.setup();
+  expect(await screen.findByText(/não tem o código NBS/)).toBeTruthy();
+  await user.type(screen.getByLabelText('NBS'), '1.1502.20.00');
+  await user.click(screen.getByRole('button', { name: /revisar/i }));
+  expect(screen.getByRole('row', { name: /NBS/ }).textContent).toContain('115022000');
+  await user.click(screen.getByRole('button', { name: /emitir em produção/i }));
+  await waitFor(() => expect(calls.some((c) => c.url.endsWith('/invoices/issue'))).toBe(true));
+  const sent = calls.find((c) => c.url.endsWith('/invoices/issue'));
+  expect(JSON.parse(String(sent?.init?.body))).toMatchObject({ nbsCode: '115022000' });
+});
+
+test('an NBS with the wrong length blocks the review; an empty one does not', async () => {
+  stubApi(domestic);
+  renderWithMe(<IssuePage accountId="acc" invoiceId="inv1" />, meFor('admin'));
+  const user = userEvent.setup();
+  const review = await screen.findByRole('button', { name: /revisar/i });
+  expect((review as HTMLButtonElement).disabled).toBe(false);
+  await user.type(screen.getByLabelText('NBS'), '1150');
+  expect(screen.getByText('O NBS tem 9 dígitos.')).toBeTruthy();
+  expect((review as HTMLButtonElement).disabled).toBe(true);
+});
+
+test('a copy with an NBS or inside the Simples shows no NBS field', async () => {
+  stubApi({ ...domestic, '/api/accounts/acc/invoices/inv1/draft': { ...draft, foreign: null } });
+  renderWithMe(<IssuePage accountId="acc" invoiceId="inv1" />, meFor('admin'));
+  await screen.findByLabelText(/descrição/i);
+  expect(screen.queryByLabelText('NBS')).toBeNull();
+  expect(screen.queryByText(/não tem o código NBS/)).toBeNull();
+});

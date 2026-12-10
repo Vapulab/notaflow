@@ -126,6 +126,8 @@ export const ERROR_TEXT: Record<string, string> = {
   cep_not_found: 'CEP não encontrado. Preencha o endereço e escolha o município na lista.',
   cep_unavailable:
     'A consulta de CEP não respondeu. Preencha o endereço e escolha o município na lista.',
+  nbs_required:
+    'A Receita exige o código NBS nesta nota. Volte, informe o NBS do serviço e emita de novo.',
   template_unreadable: 'Não foi possível reenviar esta nota com segurança. Fale com o suporte.',
   invalid_justification: 'A justificativa precisa ter de 15 a 255 caracteres.',
   invalid_address: 'Endereço incompleto.',

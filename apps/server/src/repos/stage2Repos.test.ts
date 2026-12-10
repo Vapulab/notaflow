@@ -143,10 +143,12 @@ test('a pending invoice keeps its built template and has no template_of', () => 
     serviceCode: '010701',
     environment: 'producao_restrita',
     templateOf: null,
+    sefinApi: 'v1' as const,
     issueTemplate: '{"serviceCents":123400}',
   });
   expect(invoices.issueState(a, id)).toMatchObject({
     templateOf: null,
+    sefinApi: 'v1' as const,
     issueTemplate: '{"serviceCents":123400}',
   });
 });

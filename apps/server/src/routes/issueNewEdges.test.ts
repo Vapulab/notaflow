@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import { issueExportOnFake } from '../../test/fakeInvoices';
 import { COMPETENCE, withNewInvoiceSetup, xmlOf } from '../../test/newInvoiceSetup';
 import { createTestApp, type TestApp } from '../../test/testApp';
+import { fixedSefinApiFlags } from '../flags/sefinApiFlags';
 import { AuditLog } from '../repos/AuditLog';
 import { CustomerRepository } from '../repos/CustomerRepository';
 import { EmitterRepository } from '../repos/EmitterRepository';
@@ -73,18 +74,16 @@ test('an emitter that is not a Simples optant cannot issue without a template', 
   expect(invoiceCount(s)).toBe(0);
 });
 
-test('a Brazil invoice issued under NT 009 carries the IBSCBS group of its service', async () => {
-  t.close();
-  t = await createTestApp({ env: { NFSE_NT009_FROM: '2026-10-01T00:00:00-03:00' } });
+test('a Brazil invoice issued on the Sefin v2 carries the IBSCBS group of its service', async () => {
+  await t.close();
+  t = await createTestApp({ sefinApiFlags: fixedSefinApiFlags('v2') });
   const s = await withNewInvoiceSetup(t);
   const response = await s.call('POST', '/invoices/new', brazilInvoice(s));
   const xml = xmlOf(t, s.a, response.json<{ id: string }>().id);
   expect(xml).toContain('<CST>410</CST><cClassTrib>410027</cClassTrib>');
 });
 
-test('a Brazil invoice issued under NT 004 leaves out the IBSCBS group', async () => {
-  t.close();
-  t = await createTestApp({ env: { NFSE_NT009_FROM: '2099-01-01T00:00:00-03:00' } });
+test('a Brazil invoice issued on the Sefin v1 in production leaves out the IBSCBS group', async () => {
   const s = await withNewInvoiceSetup(t);
   const response = await s.call('POST', '/invoices/new', brazilInvoice(s));
   expect(xmlOf(t, s.a, response.json<{ id: string }>().id)).not.toContain('<IBSCBS>');

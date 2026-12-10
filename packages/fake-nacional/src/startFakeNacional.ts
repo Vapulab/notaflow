@@ -14,8 +14,9 @@ export type FakeOutcome =
   { kind: 'reply'; status: number; body: unknown } | { kind: 'delay'; ms: number };
 
 export interface FakeNacional {
-  urls: { sefin: string; adn: string };
-  next(route: FakeRoute, outcome: FakeOutcome): void;
+  urls: { sefin: { v1: string; v2: string }; adn: string };
+  // `base` limits the outcome to one Sefin API; without it, any base takes it.
+  next(route: FakeRoute, outcome: FakeOutcome, options?: { base?: 'v1' | 'v2' }): void;
   reset(): void;
   issuedCount(): number;
   close(): Promise<void>;
@@ -69,27 +70,27 @@ export async function startFakeNacional(
   options: { port?: number; emitterName?: string } = {},
 ): Promise<FakeNacional> {
   let state = new FakeState();
-  const queue = new Map<FakeRoute, FakeOutcome[]>();
+  const queue = new Map<FakeRoute, { outcome: FakeOutcome; base?: 'v1' | 'v2' }[]>();
   const emitterName = escapeXml(options.emitterName ?? 'EMPRESA TESTE LTDA');
 
   const routes: { route: FakeRoute; method: string; pattern: RegExp; handle: Handler }[] = [
-    { route: 'issue', method: 'POST', pattern: /^\/SefinNacional\/nfse$/, handle: issue },
+    { route: 'issue', method: 'POST', pattern: /^\/(?:SefinNacional|v2)\/nfse$/, handle: issue },
     {
       route: 'getNfse',
       method: 'GET',
-      pattern: /^\/SefinNacional\/nfse\/([0-9A-Z]{50})$/,
+      pattern: /^\/(?:SefinNacional|v2)\/nfse\/([0-9A-Z]{50})$/,
       handle: getNfse,
     },
     {
       route: 'getDps',
       method: 'GET',
-      pattern: /^\/SefinNacional\/dps\/([0-9A-Z]+)$/,
+      pattern: /^\/(?:SefinNacional|v2)\/dps\/([0-9A-Z]+)$/,
       handle: getDps,
     },
     {
       route: 'event',
       method: 'POST',
-      pattern: /^\/SefinNacional\/nfse\/([0-9A-Z]{50})\/eventos$/,
+      pattern: /^\/(?:SefinNacional|v2)\/nfse\/([0-9A-Z]{50})\/eventos$/,
       handle: event,
     },
     { route: 'dfe', method: 'GET', pattern: /^\/adn\/contribuintes\/DFe\/([0-9]+)$/, handle: dfe },
@@ -101,11 +102,13 @@ export async function startFakeNacional(
     },
   ];
 
-  function issue(_match: RegExpMatchArray, body: string): Reply {
+  function issue(_match: RegExpMatchArray, body: string, url: URL): Reply {
     const dpsXml = gunzipBase64((JSON.parse(body) as { dpsXmlGZipB64: string }).dpsXmlGZipB64);
     if (!dpsXml.startsWith('<?xml')) {
       return reject(400, 'E1229', 'Xml não está utilizando codificação UTF-8.');
     }
+    const layoutError = checkLayout(dpsXml, url);
+    if (layoutError) return layoutError;
     const dps = readDps(dpsXml);
     if (needsWorkSite(dps.nationalTaxCode) && !dps.hasWorkSite) return reject(400, 'E0370', E0370);
     if (state.keysByDpsId.has(dps.id)) {
@@ -158,7 +161,7 @@ export async function startFakeNacional(
     return { status: 200, body: { idDps: match[1], chaveAcesso: accessKey } };
   }
 
-  function event(match: RegExpMatchArray, body: string): Reply {
+  function event(match: RegExpMatchArray, body: string, url: URL): Reply {
     const invoice = state.invoices.get(match[1] ?? '');
     if (!invoice) return reject(404, 'E0404', 'NFS-e não encontrada.');
     const requestXml = gunzipBase64(
@@ -168,6 +171,8 @@ export async function startFakeNacional(
     if (!requestXml.startsWith('<?xml')) {
       return reject(400, 'E1229', 'Xml não está utilizando codificação UTF-8.');
     }
+    const layoutError = checkLayout(requestXml, url);
+    if (layoutError) return layoutError;
     if (invoice.cancelled) {
       // The real rejection body is unknown (RFC Stage 0 Results); this is the shape the client reads.
       return { status: 400, body: { erro: { Codigo: 'E0840', Descricao: 'NFS-e já cancelada.' } } };
@@ -233,16 +238,34 @@ export async function startFakeNacional(
     };
   }
 
+  // Each Sefin API takes one layout: v1 takes 1.01 and v2 takes 1.02.
+  function checkLayout(xml: string, url: URL): Reply | null {
+    const expected = url.pathname.startsWith('/v2/') ? '1.02' : '1.01';
+    const sent = /<(?:DPS|pedRegEvento)\b[^>]*\sversao="([^"]*)"/.exec(xml)?.[1];
+    if (sent === expected) return null;
+    return reject(400, 'E1235', `Versão do leiaute ${sent ?? 'ausente'} não aceita nesta API; use ${expected}.`);
+  }
+
   function reject(status: number, code: string, message: string): Reply {
     return { status, body: { erros: [{ Codigo: code, Descricao: message }] } };
+  }
+
+  function takeOutcome(route: FakeRoute, url: URL): FakeOutcome | undefined {
+    const base = url.pathname.startsWith('/v2/') ? 'v2' : 'v1';
+    const entries = queue.get(route) ?? [];
+    const index = entries.findIndex((entry) => !entry.base || entry.base === base);
+    return index < 0 ? undefined : entries.splice(index, 1)[0]?.outcome;
   }
 
   async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const url = new URL(request.url ?? '/', 'http://127.0.0.1');
     const body = await readBody(request);
     if (request.method === 'POST' && url.pathname === '/__fake/next') {
-      const { route, ...outcome } = JSON.parse(body) as { route: FakeRoute } & FakeOutcome;
-      fake.next(route, outcome as FakeOutcome);
+      const { route, base, ...outcome } = JSON.parse(body) as {
+        route: FakeRoute;
+        base?: 'v1' | 'v2';
+      } & FakeOutcome;
+      fake.next(route, outcome as FakeOutcome, base ? { base } : undefined);
       return send(response, { status: 204, body: null });
     }
     if (request.method === 'POST' && url.pathname === '/__fake/reset') {
@@ -252,7 +275,7 @@ export async function startFakeNacional(
     for (const { route, method, pattern, handle: run } of routes) {
       const match = request.method === method ? url.pathname.match(pattern) : null;
       if (!match) continue;
-      const outcome = queue.get(route)?.shift();
+      const outcome = takeOutcome(route, url);
       if (outcome?.kind === 'reply') return send(response, outcome);
       const reply = run(match, body, url);
       // A delay keeps the state change, like a real timeout after the Sefin stored the invoice.
@@ -275,9 +298,12 @@ export async function startFakeNacional(
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
   const fake: FakeNacional = {
-    urls: { sefin: `${base}/SefinNacional`, adn: `${base}/adn` },
-    next(route, outcome) {
-      queue.set(route, [...(queue.get(route) ?? []), outcome]);
+    urls: { sefin: { v1: `${base}/SefinNacional`, v2: `${base}/v2` }, adn: `${base}/adn` },
+    next(route, outcome, options) {
+      queue.set(route, [
+        ...(queue.get(route) ?? []),
+        { outcome, ...(options?.base ? { base: options.base } : {}) },
+      ]);
     },
     issuedCount() {
       return state.invoices.size;

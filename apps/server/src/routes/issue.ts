@@ -1,9 +1,14 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Dispatcher } from 'undici';
 import { accountContext, identityOf } from '../auth/guards';
 import { BACEN_CURRENCY, fetchPtaxSell } from '../exchange/ptax';
 import { HttpError } from '../httpError';
-import type { IssueInput, IssueService, NewInvoiceRequest } from '../issue/IssueService';
+import type {
+  IssueInput,
+  IssueResult,
+  IssueService,
+  NewInvoiceRequest,
+} from '../issue/IssueService';
 import { serviceProperties } from './serviceSchema';
 
 const DATE = '^\\d{4}-\\d{2}-\\d{2}$';
@@ -54,6 +59,7 @@ const issueSchema = {
       foreignAmountCents: { type: 'integer', minimum: 0, maximum: MAX_CENTS },
       description: { type: 'string', minLength: 1, maxLength: 2000 },
       customerId: { type: 'string', maxLength: 64 },
+      nbsCode: serviceProperties.nbsCode,
     },
   },
 } as const;
@@ -131,6 +137,14 @@ export function issueRoutes(
   app: FastifyInstance,
   deps: { issue: IssueService; ptaxDispatcher?: Dispatcher },
 ): void {
+  // A repeat sent nothing: it is neither counted nor logged.
+  const countIssue = (request: FastifyRequest, result: IssueResult) => {
+    if (result.repeat) return;
+    const { view, sefinApi } = result;
+    app.metrics.invoice(view.status, sefinApi);
+    request.log.info({ invoiceId: view.id, status: view.status, sefinApi }, 'invoice issue');
+  };
+
   app.get<{ Params: { accountId: string; invoiceId: string } }>(
     '/api/accounts/:accountId/invoices/:invoiceId/draft',
     async (request) => {
@@ -165,14 +179,14 @@ export function issueRoutes(
     { schema: issueSchema },
     async (request, reply) => {
       const ctx = accountContext(request, request.params.accountId, { write: true });
-      const { view, repeat } = await deps.issue.issue(
+      const result = await deps.issue.issue(
         ctx,
         identityOf(request).email,
         request.body,
         idempotencyKeyOf(request.headers),
       );
-      if (!repeat) app.metrics.invoice(view.status);
-      return reply.status(repeat ? 200 : 201).send(view);
+      countIssue(request, result);
+      return reply.status(result.repeat ? 200 : 201).send(result.view);
     },
   );
 
@@ -181,14 +195,14 @@ export function issueRoutes(
     { schema: newInvoiceSchema },
     async (request, reply) => {
       const ctx = accountContext(request, request.params.accountId, { write: true });
-      const { view, repeat } = await deps.issue.issueNew(
+      const result = await deps.issue.issueNew(
         ctx,
         identityOf(request).email,
         request.body,
         idempotencyKeyOf(request.headers),
       );
-      if (!repeat) app.metrics.invoice(view.status);
-      return reply.status(repeat ? 200 : 201).send(view);
+      countIssue(request, result);
+      return reply.status(result.repeat ? 200 : 201).send(result.view);
     },
   );
 
@@ -201,14 +215,15 @@ export function issueRoutes(
     async (request) => {
       const ctx = accountContext(request, request.params.accountId, { write: true });
       const { reason, justification } = request.body;
-      const result = await deps.issue.cancel(
+      const { result, sefinApi } = await deps.issue.cancel(
         ctx,
         identityOf(request).email,
         request.params.invoiceId,
         reason,
         justification,
       );
-      if (!result.alreadyCancelled) app.metrics.cancel(result.status);
+      if (!result.alreadyCancelled) app.metrics.cancel(result.status, sefinApi);
+      request.log.info({ invoiceId: result.id, status: result.status, sefinApi }, 'invoice cancel');
       return result;
     },
   );
@@ -217,12 +232,13 @@ export function issueRoutes(
     '/api/accounts/:accountId/invoices/:invoiceId/reconcile',
     async (request) => {
       const ctx = accountContext(request, request.params.accountId, { write: true });
-      const view = await deps.issue.reconcile(
+      const { view, sefinApi } = await deps.issue.reconcile(
         ctx,
         identityOf(request).email,
         request.params.invoiceId,
       );
-      app.metrics.invoice(`reconcile_${view.status}`);
+      app.metrics.invoice(`reconcile_${view.status}`, sefinApi);
+      request.log.info({ invoiceId: view.id, status: view.status, sefinApi }, 'invoice reconcile');
       return view;
     },
   );

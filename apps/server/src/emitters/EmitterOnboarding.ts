@@ -114,7 +114,7 @@ export class EmitterOnboarding {
     // Customers work in production only; produção restrita is a platform-admin tool.
     try {
       await deps
-        .providerFactory({ environment: 'producao', certificate: material })
+        .providerFactory({ environment: 'producao', sefinApi: 'v1', certificate: material })
         .checkConnection(fiscal.municipality);
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);

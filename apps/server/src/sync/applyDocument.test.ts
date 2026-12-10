@@ -249,6 +249,7 @@ test('an invoice issued by the app imports no service when the sync brings it ba
     serviceCode: '010101',
     environment: 'producao_restrita',
     templateOf: null,
+    sefinApi: 'v1' as const,
   });
   repos.invoices.markIssued(ctx, id, invoice);
   applyDocument(repos, ctx, emitterId, { kind: 'invoice', nsu: 1, invoice }, counts);

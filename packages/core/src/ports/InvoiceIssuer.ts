@@ -14,6 +14,7 @@ export interface IssueRequest {
   description?: string;
   customer?: InvoiceParty; // replaces the template's customer
   simplesPercent?: number; // hundredths; replaces the template's pTotTribSN
+  nbsCode?: string; // 9 digits; replaces the template's cNBS
 }
 
 // The obra group of the DPS (TCInfoObra); propertyRegistration is inscImobFisc.

@@ -206,6 +206,45 @@ tests:
           - exp_labels: { severity: warning, service: notaflow, module: onboarding, emitter: e1 }
             exp_annotations: { summary: 'NotaFlow: the certificate of emitter e1 expires in 29d 0h 0m 0s' }
 
+  # Fallbacks that keep growing fire after 10 minutes, not before.
+  - interval: 1m
+    input_series:
+      - series: 'feature_flag_fallback_total{job="notaflow"}'
+        values: '0+1x20'
+      - series: 'feature_flag_fallback_total{job="other"}'
+        values: '5x20'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: FeatureFlagFallback
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: FeatureFlagFallback
+        exp_alerts:
+          - exp_labels: { severity: warning, service: notaflow, module: flags }
+            exp_annotations: { summary: 'NotaFlow: the Sefin API flag answered v1 on a fallback in the last 10 minutes; check the PostHog key and the flag rules' }
+
+  # One bump, as at boot before the first poll, never fires.
+  - interval: 1m
+    input_series:
+      - series: 'feature_flag_fallback_total{job="notaflow"}'
+        values: '0x5 1x25'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: FeatureFlagFallback
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: FeatureFlagFallback
+        exp_alerts: []
+
+  - interval: 1m
+    input_series:
+      - series: 'feature_flag_fallback_total{job="notaflow"}'
+        values: '5x12'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: FeatureFlagFallback
+        exp_alerts: []
+
   - interval: 1m
     alert_rule_test:
       # Always firing: Alertmanager sends it to Healthchecks.io every minute, and silence there means the VPS is down.

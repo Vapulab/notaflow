@@ -8,6 +8,9 @@ export interface DpsFacts {
   serviceAmount: string;
   nationalTaxCode: string;
   hasWorkSite: boolean;
+  // The layout version of the DPS root; the NFS-e and its key follow it.
+  version: string;
+  series: string;
 }
 
 function first(scope: Element, name: string): Element | undefined {
@@ -32,6 +35,8 @@ export function readDps(xml: string): DpsFacts {
     serviceAmount,
     nationalTaxCode: first(info, 'cTribNac')?.textContent ?? '',
     hasWorkSite: first(info, 'obra') !== undefined,
+    version: root?.getAttribute('versao') ?? '',
+    series: first(info, 'serie')?.textContent ?? '',
   };
 }
 
@@ -42,7 +47,13 @@ export function stripDeclarationAndSignature(xml: string): string {
 export function buildAccessKey(dps: DpsFacts, nfseNumber: number, at: Date): string {
   const yymm = at.toISOString().slice(2, 7).replace('-', '');
   const sequence = String(nfseNumber);
-  return `${dps.municipality}22${dps.cnpj}${sequence.padStart(13, '0')}${yymm}${sequence.padStart(9, '0')}0`;
+  const prefix = `${dps.municipality}22${dps.cnpj}${sequence.padStart(13, '0')}${yymm}`;
+  // Layout 1.02 (NT 009 item 2.17): the series and 4 letters or digits (random at the Sefin) replace the 9-digit code.
+  if (dps.version === '1.02') {
+    const code = nfseNumber.toString(36).toUpperCase().padStart(4, 'K').slice(-4);
+    return `${prefix}${dps.series.padStart(5, '0')}${code}0`;
+  }
+  return `${prefix}${sequence.padStart(9, '0')}0`;
 }
 
 export function buildNfseXml(input: {
@@ -54,7 +65,7 @@ export function buildNfseXml(input: {
   dpsXml: string;
 }): string {
   return (
-    `<?xml version="1.0" encoding="utf-8"?><NFSe versao="1.01" xmlns="${NFSE_NAMESPACE}">` +
+    `<?xml version="1.0" encoding="utf-8"?><NFSe versao="${input.dps.version || '1.01'}" xmlns="${NFSE_NAMESPACE}">` +
     `<infNFSe Id="NFS${input.accessKey}"><xLocEmi>Fake</xLocEmi>` +
     `<nNFSe>${input.nfseNumber}</nNFSe><cStat>100</cStat><dhProc>${input.processedAt}</dhProc>` +
     `<emit><CNPJ>${input.dps.cnpj}</CNPJ><xNome>${input.emitterName}</xNome></emit>` +
@@ -70,8 +81,9 @@ export function buildEventXml(input: {
   processedAt: string;
   requestXml: string;
 }): string {
+  const version = /<pedRegEvento\b[^>]*\sversao="([^"]*)"/.exec(input.requestXml)?.[1] ?? '1.01';
   return (
-    `<?xml version="1.0" encoding="utf-8"?><evento versao="1.01" xmlns="${NFSE_NAMESPACE}">` +
+    `<?xml version="1.0" encoding="utf-8"?><evento versao="${version}" xmlns="${NFSE_NAMESPACE}">` +
     `<infEvento Id="EVT${input.accessKey}${input.code}001"><verAplic>fake-nacional</verAplic>` +
     `<ambGer>2</ambGer><nSeqEvento>1</nSeqEvento><dhProc>${input.processedAt}</dhProc><nDFSe>0</nDFSe>` +
     stripDeclarationAndSignature(input.requestXml) +

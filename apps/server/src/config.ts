@@ -1,3 +1,4 @@
+import type { NacionalUrls } from '@notaflow/provider-nacional';
 import type { R2Settings } from '@notaflow/r2';
 
 export type AuthConfig = { mode: 'session' } | { mode: 'dev'; email: string };
@@ -24,7 +25,7 @@ export interface Config {
   turnstile: { siteKey: string; secretKey: string } | null;
   signup: { open: boolean; limitPerIpPerDay: number };
   // The project key is public by design: the browser sends it with every event.
-  posthog: { token: string; host: string } | null;
+  posthog: { token: string; host: string; featureFlagsKey: string | null } | null;
   // Only behind the Cloudflare tunnel: then cf-connecting-ip is the real client IP.
   trustCloudflareIp: boolean;
   // The tunnel container's name; set, only that peer may send cf-connecting-ip, not every private address.
@@ -37,11 +38,7 @@ export interface Config {
   lifecycleStartAt: Date | null;
   // The release is the deployed commit (RELEASE, or the tag of IMAGE), so an error points at it.
   sentry: { serverDsn: string | null; webDsn: string | null; release: string | null };
-  nacionalUrls?: { sefin: string; adn: string };
-  // NFSE_NT009_V101: the NT 009 v1.01 DPS layout (release 2), off until the Sefin runs it.
-  nt009V101: boolean;
-  // NFSE_NT009_FROM: replaces the production date of NT 009 when the Sefin moves it; null keeps layout.ts.
-  nt009From: Date | null;
+  nacionalUrls?: NacionalUrls;
   // Where a bug report goes; each channel is off while its variables are unset.
   bugs: BugChannels;
   // The DANFSe PDF queue; null while REDIS_URL is unset, and the download then draws on demand.
@@ -123,6 +120,14 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   if (resendWebhookSecret && !/^whsec_[A-Za-z0-9+/]+={0,2}$/.test(resendWebhookSecret)) {
     problems.push('RESEND_WEBHOOK_SECRET must be whsec_ followed by the base64 key');
   }
+  if (env.POSTHOG_FEATURE_FLAGS_KEY?.startsWith('phc_')) {
+    problems.push(
+      'POSTHOG_FEATURE_FLAGS_KEY must be a secret key (phs_), not a project token (phc_)',
+    );
+  }
+  if (env.POSTHOG_FEATURE_FLAGS_KEY && !env.POSTHOG_TOKEN) {
+    problems.push('POSTHOG_FEATURE_FLAGS_KEY needs POSTHOG_TOKEN');
+  }
   const google = pair(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET);
   if (google === 'half') problems.push('GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET go together');
   const turnstile = pair(env.TURNSTILE_SITE_KEY, env.TURNSTILE_SECRET_KEY);
@@ -160,23 +165,6 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       lifecycleStart;
   if (lifecycleStart && !realDate) {
     problems.push('LIFECYCLE_START_AT must be a date as YYYY-MM-DD');
-  }
-
-  const nt009V101 = env.NFSE_NT009_V101 ?? 'false';
-  if (nt009V101 !== 'true' && nt009V101 !== 'false') {
-    problems.push('NFSE_NT009_V101 must be true or false');
-  }
-
-  const nt009FromText = env.NFSE_NT009_FROM?.trim() || null;
-  // An offset is required: a bare date would be read as UTC, three hours off Brasília.
-  const nt009From =
-    nt009FromText && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?[+-]\d{2}:\d{2}$/.test(nt009FromText)
-      ? new Date(nt009FromText)
-      : null;
-  if (nt009FromText && (!nt009From || Number.isNaN(nt009From.getTime()))) {
-    problems.push(
-      'NFSE_NT009_FROM must be a date and time with offset, as 2026-12-07T00:00:00-03:00',
-    );
   }
 
   const trustCloudflareIp = env.TRUST_CLOUDFLARE_IP ?? 'false';
@@ -285,8 +273,6 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
         : { siteKey: turnstile[0], secretKey: turnstile[1] },
     signup: { open: signupOpen === 'true', limitPerIpPerDay },
     trustCloudflareIp: trustCloudflareIp === 'true',
-    nt009V101: nt009V101 === 'true',
-    nt009From,
     trustedProxyHost,
     metricsPort: metricsPort === 0 ? null : metricsPort,
     metricsAllowHost,
@@ -297,7 +283,11 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       release: env.RELEASE || (/:([^:/@]+)$/.exec(env.IMAGE ?? '')?.[1] ?? null),
     },
     posthog: env.POSTHOG_TOKEN
-      ? { token: env.POSTHOG_TOKEN, host: env.POSTHOG_HOST || 'https://us.i.posthog.com' }
+      ? {
+          token: env.POSTHOG_TOKEN,
+          host: env.POSTHOG_HOST || 'https://us.i.posthog.com',
+          featureFlagsKey: env.POSTHOG_FEATURE_FLAGS_KEY || null,
+        }
       : null,
     bugs: {
       github: Array.isArray(github) ? { token: github[0], repo: github[1] } : null,
@@ -327,7 +317,14 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
             },
           }
         : null,
-    ...(fake ? { nacionalUrls: { sefin: `${fake}/SefinNacional`, adn: `${fake}/adn` } } : {}),
+    ...(fake
+      ? {
+          nacionalUrls: {
+            sefin: { v1: `${fake}/SefinNacional`, v2: `${fake}/v2` },
+            adn: `${fake}/adn`,
+          },
+        }
+      : {}),
   };
 }
 

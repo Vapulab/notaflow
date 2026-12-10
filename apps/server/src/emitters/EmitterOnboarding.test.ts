@@ -22,7 +22,7 @@ test('a throw in the inTransaction hook leaves no emitter and no certificate', a
     NFSE_MASTER_KEY: Buffer.alloc(32, 9).toString('base64'),
     AUTH_MODE: 'session',
     BETTER_AUTH_SECRET: 'x'.repeat(40),
-    NACIONAL_FAKE_URL: t.fake.urls.sefin.replace('/SefinNacional', ''),
+    NACIONAL_FAKE_URL: t.fake.urls.sefin.v1.replace('/SefinNacional', ''),
   });
   const service = new EmitterOnboarding({
     db: t.db,
