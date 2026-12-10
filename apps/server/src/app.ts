@@ -60,6 +60,7 @@ import { AuditLog } from './repos/AuditLog';
 import { lifecycleEmail } from './mail/templates';
 import { LifecycleRepository } from './repos/LifecycleRepository';
 import { meRoutes } from './routes/me';
+import { notificationRoutes } from './routes/notifications';
 import { guideRoutes } from './routes/guide';
 import { publicConfigRoutes } from './routes/publicConfig';
 import { adminDanfseRoutes } from './routes/adminDanfse';
@@ -321,6 +322,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     ...(deps.cnpjDispatcher ? { cnpjDispatcher: deps.cnpjDispatcher } : {}),
   });
   meRoutes(app, db, deps.policyNotice === undefined ? POLICY_NOTICE : deps.policyNotice);
+  notificationRoutes(app, db);
   adminRoutes(app, db);
   memberRoutes(app, { db, outbox, appOrigin: config.appOrigin });
   adminMailRoutes(app, { db, outbox });

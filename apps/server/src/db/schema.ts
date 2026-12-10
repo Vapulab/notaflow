@@ -287,6 +287,50 @@ export const policyNoticeViews = sqliteTable(
   (t) => [uniqueIndex('policy_notice_views_once').on(t.userId, t.noticeId)],
 );
 
+// A notice from NotaFlow to every user or to chosen accounts; archive is the soft delete.
+export const notifications = sqliteTable('notifications', {
+  id: id(),
+  title: text('title').notNull(),
+  body: text('body').notNull(),
+  linkUrl: text('link_url'),
+  linkLabel: text('link_label'),
+  audience: text('audience', { enum: ['all', 'accounts'] }).notNull(),
+  popup: integer('popup', { mode: 'boolean' }).notNull().default(false),
+  createdAt: createdAt(),
+  updatedAt: changedAt(),
+  ...authors(),
+  ...removal(),
+});
+
+export const notificationAccounts = sqliteTable(
+  'notification_accounts',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    notificationId: text('notification_id')
+      .notNull()
+      .references(() => notifications.id),
+    accountId: text('account_id')
+      .notNull()
+      .references(() => accounts.id),
+  },
+  (t) => [uniqueIndex('notification_accounts_once').on(t.notificationId, t.accountId)],
+);
+
+export const notificationReads = sqliteTable(
+  'notification_reads',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    notificationId: text('notification_id')
+      .notNull()
+      .references(() => notifications.id),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id),
+    readAt: integer('read_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => [uniqueIndex('notification_reads_once').on(t.notificationId, t.userId)],
+);
+
 export const customers = sqliteTable(
   'customers',
   {

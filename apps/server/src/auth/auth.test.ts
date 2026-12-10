@@ -55,6 +55,8 @@ test('GET /api/me returns the user and accounts of the session', async () => {
     policyNotice: POLICY_NOTICE,
     passwordRemoved: false,
     lifecycleEmails: true,
+    unreadNotifications: 0,
+    popupNotifications: [],
     accounts: [
       {
         id: a.accountId,

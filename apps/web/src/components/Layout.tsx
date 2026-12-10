@@ -1,14 +1,14 @@
 import { type ReactNode, useState } from 'react';
 import { ApiError } from '../api';
 import { formatCents, formatDate } from '../format';
-import { resetAnalytics } from '../analytics/analytics';
-import { signOut } from '../auth/authApi';
-import { navigate, routeHref, useRoute } from '../router';
+import { routeHref, useRoute } from '../router';
 import { BugReportDialog } from './BugReportDialog';
+import { NotificationPopup } from './NotificationPopup';
 import { PasswordNotice } from './PasswordNotice';
 import { PolicyNotice } from './PolicyNotice';
 import { roleIn, useMe } from './MeContext';
-import { Avatar, initialsOf, linkClasses, Logo, ThemeToggle } from '../ui';
+import { UserMenu } from './UserMenu';
+import { linkClasses, Logo, ThemeToggle } from '../ui';
 
 export const ERROR_TEXT: Record<string, string> = {
   unauthenticated: 'Sua sessão terminou. Entre de novo.',
@@ -235,11 +235,6 @@ export function Layout(props: { title: string; accountId?: string; children: Rea
             <a href="/app?tour=1" className={`text-sm ${linkClasses({ variant: 'muted' })}`}>
               Ver o tour
             </a>
-            {me && (
-              <a href={routeHref({ name: 'profile' })} title="Minha conta" aria-label="Minha conta">
-                <Avatar initials={initialsOf(me.name)} label={`${me.name} (${me.email})`} />
-              </a>
-            )}
             {reportable && (
               <button
                 type="button"
@@ -249,16 +244,7 @@ export function Layout(props: { title: string; accountId?: string; children: Rea
                 Reportar bug
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => {
-                resetAnalytics();
-                void signOut().finally(() => navigate('/entrar', { replace: true }));
-              }}
-              className={`text-sm ${linkClasses({ variant: 'muted' })}`}
-            >
-              Sair
-            </button>
+            <UserMenu />
           </div>
         </nav>
       </header>
@@ -270,6 +256,8 @@ export function Layout(props: { title: string; accountId?: string; children: Rea
           onClose={() => setReporting(false)}
         />
       )}
+      {/* The notifications page reads them all; a popup over it would only flash. */}
+      {route.name !== 'notifications' && <NotificationPopup />}
       <main className="mx-auto max-w-5xl px-4 py-8">
         <div className="mb-6 flex flex-col gap-3 empty:hidden">
           <PasswordNotice />

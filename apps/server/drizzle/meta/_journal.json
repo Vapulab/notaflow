@@ -232,6 +232,13 @@
       "when": 1796935841567,
       "tag": "0032_invoice_nbs_code",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1796937134908,
+      "tag": "0033_notifications",
+      "breakpoints": true
     }
   ]
 }

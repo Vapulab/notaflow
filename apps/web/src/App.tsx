@@ -13,6 +13,7 @@ import { IssuePage } from './pages/IssuePage';
 import { MembersPage } from './pages/MembersPage';
 import { LoginPage } from './pages/LoginPage';
 import { NewInvoicePage } from './pages/NewInvoicePage';
+import { NotificationsPage } from './pages/NotificationsPage';
 import { OnboardingPage } from './pages/onboarding/OnboardingPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { ReportsPage } from './pages/ReportsPage';
@@ -74,6 +75,8 @@ function Screen({ route }: { route: Route }) {
       return <AdminBugPage reportId={route.reportId} />;
     case 'profile':
       return <ProfilePage />;
+    case 'notifications':
+      return <NotificationsPage />;
     case 'onboarding':
       return <OnboardingPage {...(route.accountId ? { accountId: route.accountId } : {})} />;
     default:
