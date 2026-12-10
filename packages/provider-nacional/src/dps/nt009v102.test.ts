@@ -131,4 +131,27 @@ describe('layout 1.02 for the Sefin v2', () => {
     const v101 = buildDpsXml({ ...input, sefinApi: 'v1' }).xml;
     expect(v102.replace('versao="1.02"', 'versao="1.01"')).toBe(v101);
   });
+
+  test('a Simples invoice with no NBS has no IBSCBS group, as the Sefin v2 refuses IBS/CBS without NBS (E0322)', () => {
+    const { nbsCode: _nbs, ...service } = domestic.service;
+    const { xml } = buildDpsXml({ ...domestic, service, sefinApi: 'v2' });
+    expect(xml).not.toContain('<IBSCBS>');
+    expect(xml).toContain('<finNFSe>0</finNFSe>');
+    expect(validateAgainstXsd(xml, 'DPS_v1.02.xsd', 'nt009v102').errors).toEqual([]);
+  });
+
+  test('a Simples invoice with an NBS keeps its IBSCBS group', () => {
+    expect(buildDpsXml({ ...domestic, sefinApi: 'v2' }).xml).toContain('<IBSCBS>');
+  });
+
+  test('an invoice outside the Simples keeps its IBSCBS group without an NBS', () => {
+    const { nbsCode: _nbs, ...service } = domestic.service;
+    const input: DpsInput = {
+      ...domestic,
+      service,
+      provider: { ...domestic.provider, simplesNacional: '1' },
+      sefinApi: 'v2',
+    };
+    expect(buildDpsXml(input).xml).toContain('<IBSCBS>');
+  });
 });
